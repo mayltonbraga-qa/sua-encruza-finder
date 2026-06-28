@@ -51,6 +51,11 @@ function HomePage() {
   const [selected, setSelected] = useState<Crossing | null>(null);
   const [query, setQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [geoConsent, setGeoConsent] = useState<"pending" | "granted" | "denied">(() => {
+    if (typeof window === "undefined") return "pending";
+    const v = window.localStorage.getItem("se.geoConsent");
+    return v === "granted" || v === "denied" ? v : "pending";
+  });
   const geo = useServerFn(geocode);
 
   const locate = useCallback(() => {
@@ -60,16 +65,31 @@ function HomePage() {
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (p) => setCenter({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      (p) => {
+        setCenter({ lat: p.coords.latitude, lng: p.coords.longitude });
+        window.localStorage.setItem("se.geoConsent", "granted");
+        setGeoConsent("granted");
+      },
       () => {
         toast.message("Não conseguimos sua localização", { description: "Mostrando São Paulo como ponto inicial." });
         setCenter({ lat: -23.5505, lng: -46.6333 });
+        window.localStorage.setItem("se.geoConsent", "denied");
+        setGeoConsent("denied");
       },
       { enableHighAccuracy: true, timeout: 8000 },
     );
   }, []);
 
-  useEffect(() => { locate(); }, [locate]);
+  const skipGeo = useCallback(() => {
+    window.localStorage.setItem("se.geoConsent", "denied");
+    setGeoConsent("denied");
+    setCenter({ lat: -23.5505, lng: -46.6333 });
+  }, []);
+
+  useEffect(() => {
+    if (geoConsent === "granted") locate();
+    else if (geoConsent === "denied" && !center) setCenter({ lat: -23.5505, lng: -46.6333 });
+  }, [geoConsent, locate, center]);
 
   const search = useCallback(async (c?: { lat: number; lng: number } | null) => {
     const point = c ?? center;
