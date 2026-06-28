@@ -1,0 +1,123 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { AppShell, ScreenHeader } from "@/components/AppShell";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { TYPE_SHORT } from "@/lib/crossings";
+import { Trash2, Navigation, Heart } from "lucide-react";
+import { toast } from "sonner";
+import { Logo } from "@/components/Logo";
+
+interface FavRow {
+  id: string;
+  osm_node_id: number | null;
+  name: string | null;
+  address: string | null;
+  crossing_type: string;
+  latitude: number;
+  longitude: number;
+  created_at: string;
+}
+
+export const Route = createFileRoute("/favoritos")({
+  head: () => ({
+    meta: [
+      { title: "Favoritos — Sua Encruza" },
+      { name: "description", content: "Sua lista pessoal de encruzilhadas salvas." },
+    ],
+  }),
+  component: FavoritesPage,
+});
+
+function FavoritesPage() {
+  const navigate = useNavigate();
+  const [authed, setAuthed] = useState<boolean | null>(null);
+  const [items, setItems] = useState<FavRow[] | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!active) return;
+      setAuthed(!!u.user);
+      if (!u.user) return;
+      const { data } = await supabase
+        .from("favorites")
+        .select("id, osm_node_id, name, address, crossing_type, latitude, longitude, created_at")
+        .order("created_at", { ascending: false });
+      if (active) setItems((data ?? []) as FavRow[]);
+    };
+    load();
+    const sub = supabase.auth.onAuthStateChange(() => load());
+    return () => { active = false; sub.data.subscription.unsubscribe(); };
+  }, []);
+
+  async function remove(id: string) {
+    await supabase.from("favorites").delete().eq("id", id);
+    setItems((it) => (it ?? []).filter((i) => i.id !== id));
+    toast.success("Removido");
+  }
+
+  return (
+    <AppShell>
+      <ScreenHeader title="Favoritos" subtitle="Suas encruzilhadas salvas" />
+      <div className="px-5 pt-4">
+        {authed === false && (
+          <div className="rounded-2xl border border-border bg-card p-6 text-center">
+            <div className="inline-flex"><Logo size={48} /></div>
+            <h2 className="font-display text-xl text-gold mt-3">Entre para salvar favoritos</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              Crie uma conta gratuita para guardar suas encruzilhadas e ter acesso em qualquer dispositivo.
+            </p>
+            <Button onClick={() => navigate({ to: "/auth" })} className="mt-4 bg-gradient-gold text-gold-foreground hover:opacity-90">
+              Entrar ou cadastrar
+            </Button>
+          </div>
+        )}
+
+        {authed && items && items.length === 0 && (
+          <div className="text-center py-16">
+            <Heart className="h-8 w-8 text-gold/50 mx-auto" />
+            <p className="text-sm text-muted-foreground mt-3">Ainda sem favoritos.</p>
+            <Button variant="link" className="text-gold" onClick={() => navigate({ to: "/" })}>Explorar o mapa</Button>
+          </div>
+        )}
+
+        {authed && items && items.length > 0 && (
+          <ul className="flex flex-col gap-2 pb-4">
+            {items.map((f) => {
+              const t = (f.crossing_type as keyof typeof TYPE_SHORT) ?? "multipla";
+              const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${f.latitude},${f.longitude}&travelmode=walking`;
+              return (
+                <li key={f.id} className="rounded-xl border border-border bg-card p-3">
+                  <div className="flex items-start gap-3">
+                    <div className="h-10 w-10 grid place-items-center rounded-full border border-gold/40 bg-gold/10 text-gold text-xs font-display">
+                      {t === "cruz" ? "✚" : t === "t" ? "T" : "✦"}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium truncate">{f.name ?? f.address ?? TYPE_SHORT[t as keyof typeof TYPE_SHORT]}</div>
+                      <div className="text-xs text-muted-foreground truncate">{TYPE_SHORT[t as keyof typeof TYPE_SHORT]}</div>
+                      {f.address && f.address !== f.name && (
+                        <div className="text-xs text-muted-foreground truncate mt-0.5">{f.address}</div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 mt-3">
+                    <a href={routeUrl} target="_blank" rel="noopener noreferrer">
+                      <Button size="sm" variant="outline" className="w-full border-border">
+                        <Navigation className="h-3.5 w-3.5 mr-1.5" /> Rota
+                      </Button>
+                    </a>
+                    <Button size="sm" variant="outline" onClick={() => remove(f.id)} className="border-border text-muted-foreground hover:text-destructive">
+                      <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Remover
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </AppShell>
+  );
+}

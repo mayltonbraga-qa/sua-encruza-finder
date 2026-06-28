@@ -1,0 +1,119 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { AppShell, ScreenHeader } from "@/components/AppShell";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { Logo } from "@/components/Logo";
+import { LogOut, History, MapPin } from "lucide-react";
+import { toast } from "sonner";
+
+interface HistoryRow { id: string; query: string | null; latitude: number | null; longitude: number | null; created_at: string; }
+
+export const Route = createFileRoute("/perfil")({
+  head: () => ({
+    meta: [
+      { title: "Perfil — Sua Encruza" },
+      { name: "description", content: "Seu perfil, histórico e configurações no Sua Encruza." },
+    ],
+  }),
+  component: ProfilePage,
+});
+
+function ProfilePage() {
+  const navigate = useNavigate();
+  const [user, setUser] = useState<{ email: string | null; name: string | null } | null>(null);
+  const [history, setHistory] = useState<HistoryRow[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!active) return;
+      if (!data.user) { setUser(null); return; }
+      const meta = (data.user.user_metadata ?? {}) as Record<string, any>;
+      setUser({ email: data.user.email ?? null, name: meta.full_name ?? meta.name ?? null });
+      const { data: h } = await supabase
+        .from("history")
+        .select("id, query, latitude, longitude, created_at")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (active) setHistory((h ?? []) as HistoryRow[]);
+    };
+    load();
+    const sub = supabase.auth.onAuthStateChange(() => load());
+    return () => { active = false; sub.data.subscription.unsubscribe(); };
+  }, []);
+
+  async function signOut() {
+    await supabase.auth.signOut();
+    toast.success("Você saiu");
+    navigate({ to: "/" });
+  }
+
+  return (
+    <AppShell>
+      <ScreenHeader title="Perfil" />
+      <div className="px-5 pt-4 pb-6">
+        {!user && (
+          <div className="rounded-2xl border border-border bg-card p-6 text-center">
+            <div className="inline-flex"><Logo size={48} /></div>
+            <h2 className="font-display text-xl text-gold mt-3">Bem-vindo</h2>
+            <p className="text-sm text-muted-foreground mt-1 italic">
+              "Encontre o caminho certo para sua caminhada espiritual."
+            </p>
+            <Button onClick={() => navigate({ to: "/auth" })} className="mt-4 bg-gradient-gold text-gold-foreground hover:opacity-90">
+              Entrar ou cadastrar
+            </Button>
+            <p className="text-[11px] text-muted-foreground mt-3">Login é opcional.</p>
+          </div>
+        )}
+
+        {user && (
+          <>
+            <div className="rounded-2xl border border-border bg-card p-5 flex items-center gap-4">
+              <div className="h-14 w-14 rounded-full bg-gradient-gold grid place-items-center font-display text-2xl text-gold-foreground">
+                {(user.name ?? user.email ?? "?").slice(0, 1).toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="font-display text-lg truncate">{user.name ?? "Caminhante"}</div>
+                <div className="text-xs text-muted-foreground truncate">{user.email}</div>
+              </div>
+              <Button variant="outline" size="sm" onClick={signOut} className="border-border">
+                <LogOut className="h-3.5 w-3.5 mr-1.5" /> Sair
+              </Button>
+            </div>
+
+            <div className="mt-6">
+              <div className="flex items-center gap-2 mb-2">
+                <History className="h-4 w-4 text-gold" />
+                <h2 className="font-display text-lg">Histórico de buscas</h2>
+              </div>
+              <div className="divider-gold mb-3" />
+              {history.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-6">Nenhuma busca recente.</p>
+              ) : (
+                <ul className="flex flex-col gap-1.5">
+                  {history.map((h) => (
+                    <li key={h.id} className="rounded-lg border border-border bg-card/60 p-3 flex items-center gap-3">
+                      <MapPin className="h-4 w-4 text-gold shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm truncate">{h.query ?? "Localização"}</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {new Date(h.created_at).toLocaleString("pt-BR")}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </>
+        )}
+
+        <div className="mt-8 text-center text-[11px] text-muted-foreground italic">
+          Sua Encruza · com respeito a todas as tradições
+        </div>
+      </div>
+    </AppShell>
+  );
+}
