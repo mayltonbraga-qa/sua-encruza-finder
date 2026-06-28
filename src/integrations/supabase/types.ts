@@ -14,7 +14,120 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      favorites: {
+        Row: {
+          address: string | null
+          created_at: string
+          crossing_type: string
+          id: string
+          latitude: number
+          longitude: number
+          name: string | null
+          note: string | null
+          osm_node_id: number | null
+          user_id: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          crossing_type: string
+          id?: string
+          latitude: number
+          longitude: number
+          name?: string | null
+          note?: string | null
+          osm_node_id?: number | null
+          user_id: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          crossing_type?: string
+          id?: string
+          latitude?: number
+          longitude?: number
+          name?: string | null
+          note?: string | null
+          osm_node_id?: number | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      history: {
+        Row: {
+          created_at: string
+          id: string
+          latitude: number | null
+          longitude: number | null
+          query: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          query?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          query?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          display_name: string | null
+          id: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id?: string
+        }
+        Relationships: []
+      }
+      ratings: {
+        Row: {
+          comment: string | null
+          created_at: string
+          id: string
+          osm_node_id: number
+          rating: number
+          user_id: string
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          osm_node_id: number
+          rating: number
+          user_id: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          osm_node_id?: number
+          rating?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

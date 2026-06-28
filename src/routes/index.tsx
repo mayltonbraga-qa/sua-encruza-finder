@@ -1,29 +1,287 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { AppShell } from "@/components/AppShell";
+import { CrossingMap } from "@/components/CrossingMap";
+import { PlaceSheet } from "@/components/PlaceSheet";
+import { Logo } from "@/components/Logo";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { fetchCrossings } from "@/lib/overpass";
+import { formatDistance, TYPE_SHORT, type Crossing, type CrossingType } from "@/lib/crossings";
+import { geocode } from "@/lib/geocode.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { Search, Locate, Loader2, SlidersHorizontal, Compass } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Your App" },
-      { name: "description", content: "Replace this with a one-sentence description of your app." },
-      { property: "og:title", content: "Your App" },
-      { property: "og:description", content: "Replace this with a one-sentence description of your app." },
+      { title: "Sua Encruza — Encontre encruzilhadas perto de você" },
+      { name: "description", content: "Localize encruzilhadas em cruz, em T e cruzamentos múltiplos próximos. Mapa, distância e Street View." },
+      { property: "og:title", content: "Sua Encruza" },
+      { property: "og:description", content: "Encontre o caminho certo para sua caminhada espiritual." },
     ],
   }),
-  component: Index,
+  component: HomePage,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+const RADIUS_OPTIONS = [
+  { label: "500 m", value: 500 },
+  { label: "1 km", value: 1000 },
+  { label: "5 km", value: 5000 },
+] as const;
+
+const TYPE_OPTIONS: { label: string; value: CrossingType }[] = [
+  { label: "Cruz", value: "cruz" },
+  { label: "T", value: "t" },
+  { label: "Múltiplas", value: "multipla" },
+];
+
+function HomePage() {
+  const [splashOut, setSplashOut] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSplashOut(true), 1400); return () => clearTimeout(t); }, []);
+
+  const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
+  const [crossings, setCrossings] = useState<Crossing[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [radius, setRadius] = useState<number>(1000);
+  const [activeTypes, setActiveTypes] = useState<Set<CrossingType>>(new Set(["cruz", "t", "multipla"]));
+  const [onlyIsolated, setOnlyIsolated] = useState(false);
+  const [selected, setSelected] = useState<Crossing | null>(null);
+  const [query, setQuery] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const geo = useServerFn(geocode);
+
+  const locate = useCallback(() => {
+    if (!navigator.geolocation) {
+      toast.error("Geolocalização indisponível");
+      setCenter({ lat: -23.5505, lng: -46.6333 });
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (p) => setCenter({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => {
+        toast.message("Não conseguimos sua localização", { description: "Mostrando São Paulo como ponto inicial." });
+        setCenter({ lat: -23.5505, lng: -46.6333 });
+      },
+      { enableHighAccuracy: true, timeout: 8000 },
+    );
+  }, []);
+
+  useEffect(() => { locate(); }, [locate]);
+
+  const search = useCallback(async (c?: { lat: number; lng: number } | null) => {
+    const point = c ?? center;
+    if (!point) return;
+    setLoading(true);
+    try {
+      const data = await fetchCrossings(point, radius);
+      setCrossings(data);
+      if (data.length === 0) toast.message("Nenhuma encruzilhada encontrada neste raio.");
+    } catch {
+      toast.error("Erro ao consultar o mapa. Tente novamente em instantes.");
+    } finally {
+      setLoading(false);
+    }
+  }, [center, radius]);
+
+  // Auto-search when center first set or radius changes
+  useEffect(() => { if (center) search(center); }, [center, radius]);
+
+  const onSearchAddress = async () => {
+    if (!query.trim()) return;
+    setLoading(true);
+    try {
+      const r = await geo({ data: { q: query } });
+      if (r.lat == null || r.lng == null) { toast.error("Endereço não encontrado"); return; }
+      setCenter({ lat: r.lat, lng: r.lng });
+      const { data: u } = await supabase.auth.getUser();
+      if (u.user) {
+        supabase.from("history").insert({ user_id: u.user.id, query, latitude: r.lat, longitude: r.lng });
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const visible = useMemo(
+    () => crossings.filter((c) => activeTypes.has(c.type) && (!onlyIsolated || c.isolated)),
+    [crossings, activeTypes, onlyIsolated],
+  );
+
+  const toggleType = (t: CrossingType) => {
+    setActiveTypes((s) => {
+      const n = new Set(s);
+      if (n.has(t)) n.delete(t); else n.add(t);
+      if (n.size === 0) n.add(t); // never empty
+      return n;
+    });
+  };
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <AppShell>
+      {!splashOut && (
+        <div className="fixed inset-0 z-[100] bg-gradient-night grid place-items-center animate-in fade-in">
+          <div className="flex flex-col items-center gap-4 animate-in zoom-in-95 duration-700">
+            <Logo size={88} />
+            <div className="text-center">
+              <div className="font-display text-3xl text-gold">Sua Encruza</div>
+              <div className="text-xs text-muted-foreground mt-1 italic">
+                Encontre o caminho certo para sua caminhada
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Map area */}
+      <div className="relative h-[58dvh] overflow-hidden">
+        <CrossingMap
+          center={center}
+          crossings={visible}
+          selectedId={selected?.id ?? null}
+          onSelect={(c) => setSelected(c)}
+        />
+
+        {/* Top search bar */}
+        <div className="absolute top-0 inset-x-0 z-20 px-3 pt-[max(env(safe-area-inset-top),0.75rem)]">
+          <div className="flex items-center gap-2 rounded-2xl bg-card/95 backdrop-blur-md border border-border shadow-soft px-2 py-1.5">
+            <Logo size={28} />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") onSearchAddress(); }}
+              placeholder="Buscar endereço ou bairro…"
+              className="h-9 border-0 bg-transparent shadow-none focus-visible:ring-0 px-1 text-sm"
+            />
+            <Button size="icon" variant="ghost" onClick={onSearchAddress} className="h-9 w-9 text-gold hover:bg-gold/10">
+              <Search className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Right side controls */}
+        <div className="absolute right-3 bottom-4 z-20 flex flex-col gap-2">
+          <Button size="icon" onClick={locate} className="h-11 w-11 rounded-full bg-card border border-gold/30 text-gold hover:bg-card/80 shadow-altar">
+            <Locate className="h-4 w-4" />
+          </Button>
+          <Button size="icon" onClick={() => setFiltersOpen((v) => !v)} className="h-11 w-11 rounded-full bg-card border border-border text-foreground hover:bg-card/80 shadow-soft">
+            <SlidersHorizontal className="h-4 w-4" />
+          </Button>
+        </div>
+
+        {loading && (
+          <div className="absolute top-20 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-2 rounded-full bg-card/95 border border-border px-3 py-1.5 text-xs">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-gold" /> Buscando encruzilhadas…
+          </div>
+        )}
+      </div>
+
+      {/* Filters panel */}
+      {filtersOpen && (
+        <div className="px-4 py-3 border-y border-border bg-card/60 animate-in fade-in slide-in-from-top-2">
+          <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Tipo de encruzilhada</div>
+          <div className="flex flex-wrap gap-2 mb-3">
+            {TYPE_OPTIONS.map((t) => {
+              const on = activeTypes.has(t.value);
+              return (
+                <button
+                  key={t.value}
+                  onClick={() => toggleType(t.value)}
+                  className={`text-xs px-3 py-1.5 rounded-full border transition ${on ? "bg-gold/15 border-gold/40 text-gold" : "border-border text-muted-foreground"}`}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Raio de busca</div>
+          <div className="flex gap-2 mb-3">
+            {RADIUS_OPTIONS.map((o) => (
+              <button
+                key={o.value}
+                onClick={() => setRadius(o.value)}
+                className={`text-xs px-3 py-1.5 rounded-full border transition ${radius === o.value ? "bg-blood text-foreground border-blood" : "border-border text-muted-foreground"}`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input type="checkbox" checked={onlyIsolated} onChange={(e) => setOnlyIsolated(e.target.checked)} className="accent-[oklch(0.74_0.12_82)]" />
+            Apenas locais com pouca movimentação
+          </label>
+        </div>
+      )}
+
+      {/* List */}
+      <section className="px-4 pt-4">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-display text-xl text-gold">Encruzilhadas próximas</h2>
+          <span className="text-xs text-muted-foreground">{visible.length} {visible.length === 1 ? "ponto" : "pontos"}</span>
+        </div>
+        <div className="divider-gold my-3" />
+
+        <Button
+          onClick={() => search()}
+          disabled={loading || !center}
+          className="w-full mb-3 h-11 bg-gradient-blood text-foreground hover:opacity-90 border border-gold/20"
+        >
+          <Compass className="h-4 w-4 mr-2" /> Encontrar encruzilhadas próximas
+        </Button>
+
+        {visible.length === 0 && !loading && (
+          <p className="text-sm text-muted-foreground py-8 text-center">
+            Ajuste os filtros ou amplie o raio para encontrar mais encruzilhadas.
+          </p>
+        )}
+
+        <ul className="flex flex-col gap-2">
+          {visible.slice(0, 50).map((c) => (
+            <li key={c.id}>
+              <button
+                onClick={() => setSelected(c)}
+                className="w-full text-left rounded-xl border border-border bg-card hover:border-gold/40 hover:bg-card/80 transition p-3 flex items-center gap-3"
+              >
+                <div className={`h-10 w-10 grid place-items-center rounded-full border ${c.type === "cruz" ? "border-gold/50 bg-gold/10 text-gold" : c.type === "t" ? "border-blood bg-blood/20 text-foreground" : "border-gold/30 bg-secondary text-gold"}`}>
+                  <CrossIcon type={c.type} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium truncate">{c.streets[0] ?? TYPE_SHORT[c.type]}</div>
+                  <div className="text-xs text-muted-foreground truncate">
+                    {TYPE_SHORT[c.type]} · {c.streets.length} {c.streets.length === 1 ? "via" : "vias"}
+                    {c.isolated && " · pouca movimentação"}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-sm font-display text-gold">
+                    {c.distanceMeters != null ? formatDistance(c.distanceMeters) : "—"}
+                  </div>
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <PlaceSheet crossing={selected} onClose={() => setSelected(null)} />
+    </AppShell>
+  );
+}
+
+function CrossIcon({ type }: { type: CrossingType }) {
+  if (type === "cruz") {
+    return (
+      <svg viewBox="0 0 16 16" className="h-5 w-5"><path d="M7 1h2v6h6v2H9v6H7V9H1V7h6z" fill="currentColor" /></svg>
+    );
+  }
+  if (type === "t") {
+    return (
+      <svg viewBox="0 0 16 16" className="h-5 w-5"><path d="M2 7h12v2H9v6H7V9H2z" fill="currentColor" /></svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 16 16" className="h-5 w-5"><path d="M8 1 14 5v6L8 15 2 11V5z M8 4 5 6v4l3 2 3-2V6z" fill="currentColor" /></svg>
   );
 }
