@@ -155,6 +155,33 @@ function HomePage() {
         </div>
       )}
 
+      {splashOut && geoConsent === "pending" && (
+        <div className="fixed inset-0 z-[90] bg-background/85 backdrop-blur-sm grid place-items-center px-6 animate-in fade-in">
+          <div className="w-full max-w-sm rounded-2xl border border-gold/30 bg-card shadow-altar p-6 animate-in zoom-in-95">
+            <div className="mx-auto h-14 w-14 rounded-full grid place-items-center bg-gold/10 border border-gold/40 text-gold mb-4">
+              <MapPin className="h-7 w-7" />
+            </div>
+            <h2 className="font-display text-2xl text-gold text-center">Permitir sua localização</h2>
+            <p className="text-sm text-muted-foreground mt-3 text-center leading-relaxed">
+              Para encontrar encruzilhadas próximas de você — em cruz, em T ou de múltiplas vias — precisamos acessar a sua localização atual.
+            </p>
+            <ul className="text-xs text-muted-foreground mt-4 space-y-1.5">
+              <li>• Usada apenas para centralizar o mapa e calcular distâncias.</li>
+              <li>• Não armazenamos nem compartilhamos sua posição.</li>
+              <li>• Você pode revogar a permissão a qualquer momento.</li>
+            </ul>
+            <div className="flex flex-col gap-2 mt-6">
+              <Button onClick={locate} className="h-11 bg-[oklch(0.45_0.2_25)] hover:bg-[oklch(0.5_0.22_25)] text-white border border-gold/30">
+                <MapPin className="h-4 w-4 mr-2" /> Permitir localização
+              </Button>
+              <Button onClick={skipGeo} variant="ghost" className="h-10 text-muted-foreground hover:text-foreground">
+                Agora não
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Map area */}
       <div className="relative h-[58dvh] overflow-hidden">
         <CrossingMap
