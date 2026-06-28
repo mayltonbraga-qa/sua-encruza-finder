@@ -11,7 +11,7 @@ import { fetchCrossings } from "@/lib/overpass";
 import { formatDistance, TYPE_SHORT, type Crossing, type CrossingType } from "@/lib/crossings";
 import { geocode } from "@/lib/geocode.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { Search, Locate, Loader2, SlidersHorizontal, Compass } from "lucide-react";
+import { Search, Locate, Loader2, SlidersHorizontal, MapPin } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/")({
@@ -226,9 +226,9 @@ function HomePage() {
         <Button
           onClick={() => search()}
           disabled={loading || !center}
-          className="w-full mb-3 h-11 bg-gradient-blood text-foreground hover:opacity-90 border border-gold/20"
+          className="w-full mb-3 h-14 text-base font-semibold tracking-wide uppercase bg-[oklch(0.45_0.2_25)] hover:bg-[oklch(0.5_0.22_25)] text-white border border-gold/30 shadow-altar"
         >
-          <Compass className="h-4 w-4 mr-2" /> Encontrar encruzilhadas próximas
+          <MapPin className="h-5 w-5 mr-2" /> Procurar Encruza
         </Button>
 
         {visible.length === 0 && !loading && (
