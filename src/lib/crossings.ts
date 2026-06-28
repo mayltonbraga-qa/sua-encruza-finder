@@ -1,0 +1,54 @@
+export type CrossingType = "cruz" | "t" | "multipla";
+
+export interface Crossing {
+  id: number; // OSM node id
+  lat: number;
+  lng: number;
+  type: CrossingType;
+  degree: number; // number of ways meeting
+  streets: string[];
+  distanceMeters?: number;
+  isolated?: boolean; // far from busy roads
+}
+
+export function classifyDegree(degree: number): CrossingType {
+  if (degree === 3) return "t";
+  if (degree === 4) return "cruz";
+  return "multipla";
+}
+
+export function haversine(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const lat1 = toRad(a.lat);
+  const lat2 = toRad(b.lat);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+export function formatDistance(m: number): string {
+  if (m < 1000) return `${Math.round(m)} m`;
+  return `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} km`;
+}
+
+export function formatWalkTime(m: number): string {
+  const minutes = Math.max(1, Math.round(m / 80)); // ~4.8 km/h walking
+  if (minutes < 60) return `~${minutes} min a pé`;
+  const h = Math.floor(minutes / 60);
+  const rem = minutes % 60;
+  return `~${h}h${rem ? ` ${rem}min` : ""} a pé`;
+}
+
+export const TYPE_LABEL: Record<CrossingType, string> = {
+  cruz: "Encruzilhada em cruz",
+  t: "Encruzilhada em T",
+  multipla: "Cruzamento múltiplo",
+};
+
+export const TYPE_SHORT: Record<CrossingType, string> = {
+  cruz: "Cruz (4 vias)",
+  t: "T (3 vias)",
+  multipla: "Múltiplas saídas",
+};
