@@ -291,8 +291,8 @@ function HomePage() {
 
         {/* Right side controls */}
         <div className="absolute right-3 bottom-4 z-20 flex flex-col gap-2">
-          <Button size="icon" onClick={locate} className="h-11 w-11 rounded-full bg-card border border-gold/30 text-gold hover:bg-card/80 shadow-altar">
-            <Locate className="h-4 w-4" />
+          <Button size="icon" onClick={locate} disabled={locating} className="h-11 w-11 rounded-full bg-card border border-gold/30 text-gold hover:bg-card/80 shadow-altar disabled:opacity-70">
+            {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Locate className="h-4 w-4" />}
           </Button>
           <Button size="icon" onClick={() => setFiltersOpen((v) => !v)} className="h-11 w-11 rounded-full bg-card border border-border text-foreground hover:bg-card/80 shadow-soft">
             <SlidersHorizontal className="h-4 w-4" />
