@@ -59,24 +59,62 @@ function HomePage() {
   const geo = useServerFn(geocode);
 
   const locate = useCallback(() => {
-    if (!navigator.geolocation) {
-      toast.error("Geolocalização indisponível");
+    if (typeof window === "undefined") return;
+    if (!("geolocation" in navigator)) {
+      toast.error("Geolocalização indisponível neste navegador");
       setCenter({ lat: -23.5505, lng: -46.6333 });
       return;
     }
+    if (!window.isSecureContext) {
+      toast.error("Acesso à localização exige HTTPS");
+      setCenter({ lat: -23.5505, lng: -46.6333 });
+      return;
+    }
+
+    const onSuccess: PositionCallback = (p) => {
+      setCenter({ lat: p.coords.latitude, lng: p.coords.longitude });
+      window.localStorage.setItem("se.geoConsent", "granted");
+      setGeoConsent("granted");
+    };
+
+    const tryLowAccuracy = () => {
+      navigator.geolocation.getCurrentPosition(
+        onSuccess,
+        (err) => {
+          if (err.code === err.PERMISSION_DENIED) {
+            toast.error("Permissão de localização negada", {
+              description: "Ative nas configurações do navegador (cadeado ao lado do endereço) e tente novamente.",
+            });
+            window.localStorage.setItem("se.geoConsent", "denied");
+            setGeoConsent("denied");
+          } else {
+            toast.message("Não conseguimos obter sua localização", {
+              description: "Usando São Paulo como ponto inicial. Toque no alvo para tentar de novo.",
+            });
+            // do NOT persist denied — let user retry via the locate button
+          }
+          setCenter((c) => c ?? { lat: -23.5505, lng: -46.6333 });
+        },
+        { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
+      );
+    };
+
     navigator.geolocation.getCurrentPosition(
-      (p) => {
-        setCenter({ lat: p.coords.latitude, lng: p.coords.longitude });
-        window.localStorage.setItem("se.geoConsent", "granted");
-        setGeoConsent("granted");
+      onSuccess,
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          toast.error("Permissão de localização negada", {
+            description: "Ative nas configurações do navegador (cadeado ao lado do endereço) e tente novamente.",
+          });
+          window.localStorage.setItem("se.geoConsent", "denied");
+          setGeoConsent("denied");
+          setCenter((c) => c ?? { lat: -23.5505, lng: -46.6333 });
+          return;
+        }
+        // TIMEOUT or POSITION_UNAVAILABLE — retry with low accuracy
+        tryLowAccuracy();
       },
-      () => {
-        toast.message("Não conseguimos sua localização", { description: "Mostrando São Paulo como ponto inicial." });
-        setCenter({ lat: -23.5505, lng: -46.6333 });
-        window.localStorage.setItem("se.geoConsent", "denied");
-        setGeoConsent("denied");
-      },
-      { enableHighAccuracy: true, timeout: 8000 },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
   }, []);
 
