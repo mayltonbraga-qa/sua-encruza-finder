@@ -58,6 +58,8 @@ function HomePage() {
   });
   const geo = useServerFn(geocode);
 
+  const [locating, setLocating] = useState(false);
+
   const locate = useCallback(() => {
     if (typeof window === "undefined") return;
     if (!("geolocation" in navigator)) {
@@ -71,52 +73,93 @@ function HomePage() {
       return;
     }
 
-    const onSuccess: PositionCallback = (p) => {
+    // Escalating attempts: each tries longer/looser settings.
+    // [enableHighAccuracy, timeoutMs, maximumAgeMs, label]
+    const attempts: Array<{ opts: PositionOptions; label: string }> = [
+      { opts: { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }, label: "alta precisão" },
+      { opts: { enableHighAccuracy: false, timeout: 12000, maximumAge: 30000 }, label: "precisão padrão" },
+      { opts: { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 }, label: "qualquer posição recente" },
+      { opts: { enableHighAccuracy: false, timeout: 30000, maximumAge: 1800000 }, label: "última posição conhecida" },
+    ];
+
+    setLocating(true);
+    const toastId = toast.loading("Localizando você…", {
+      description: `Tentativa 1 de ${attempts.length} (${attempts[0].label})`,
+    });
+
+    const onSuccess = (p: GeolocationPosition, attemptIdx: number) => {
+      setLocating(false);
       setCenter({ lat: p.coords.latitude, lng: p.coords.longitude });
       window.localStorage.setItem("se.geoConsent", "granted");
       setGeoConsent("granted");
+      const acc = Math.round(p.coords.accuracy);
+      toast.success("Localização obtida", {
+        id: toastId,
+        description: `Precisão ~${acc} m (${attempts[attemptIdx].label})`,
+      });
     };
 
-    const tryLowAccuracy = () => {
+    const ipFallback = async () => {
+      try {
+        const r = await fetch("https://ipapi.co/json/");
+        if (!r.ok) throw new Error("ip lookup");
+        const j = (await r.json()) as { latitude?: number; longitude?: number; city?: string };
+        if (typeof j.latitude === "number" && typeof j.longitude === "number") {
+          setCenter({ lat: j.latitude, lng: j.longitude });
+          toast.message("Posição aproximada pelo IP", {
+            id: toastId,
+            description: j.city ? `Centralizado em ${j.city}. Toque no alvo para tentar GPS novamente.` : "Toque no alvo para tentar GPS novamente.",
+          });
+          return true;
+        }
+      } catch {
+        /* ignore */
+      }
+      return false;
+    };
+
+    const tryNext = (i: number) => {
+      const { opts, label } = attempts[i];
+      toast.loading("Localizando você…", {
+        id: toastId,
+        description: `Tentativa ${i + 1} de ${attempts.length} (${label})`,
+      });
       navigator.geolocation.getCurrentPosition(
-        onSuccess,
-        (err) => {
+        (p) => onSuccess(p, i),
+        async (err) => {
           if (err.code === err.PERMISSION_DENIED) {
+            setLocating(false);
             toast.error("Permissão de localização negada", {
-              description: "Ative nas configurações do navegador (cadeado ao lado do endereço) e tente novamente.",
+              id: toastId,
+              description: "Ative no cadeado ao lado do endereço e tente novamente.",
             });
             window.localStorage.setItem("se.geoConsent", "denied");
             setGeoConsent("denied");
-          } else {
-            toast.message("Não conseguimos obter sua localização", {
-              description: "Usando São Paulo como ponto inicial. Toque no alvo para tentar de novo.",
-            });
-            // do NOT persist denied — let user retry via the locate button
+            setCenter((c) => c ?? { lat: -23.5505, lng: -46.6333 });
+            return;
           }
-          setCenter((c) => c ?? { lat: -23.5505, lng: -46.6333 });
+          if (i + 1 < attempts.length) {
+            tryNext(i + 1);
+            return;
+          }
+          // All GPS attempts exhausted — try IP geolocation as last resort.
+          const ok = await ipFallback();
+          setLocating(false);
+          if (!ok) {
+            toast.message("Não conseguimos sua localização", {
+              id: toastId,
+              description: "Mostrando São Paulo como ponto inicial. Toque no alvo para tentar novamente.",
+            });
+            setCenter((c) => c ?? { lat: -23.5505, lng: -46.6333 });
+          }
         },
-        { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
+        opts,
       );
     };
 
-    navigator.geolocation.getCurrentPosition(
-      onSuccess,
-      (err) => {
-        if (err.code === err.PERMISSION_DENIED) {
-          toast.error("Permissão de localização negada", {
-            description: "Ative nas configurações do navegador (cadeado ao lado do endereço) e tente novamente.",
-          });
-          window.localStorage.setItem("se.geoConsent", "denied");
-          setGeoConsent("denied");
-          setCenter((c) => c ?? { lat: -23.5505, lng: -46.6333 });
-          return;
-        }
-        // TIMEOUT or POSITION_UNAVAILABLE — retry with low accuracy
-        tryLowAccuracy();
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
-    );
+    tryNext(0);
   }, []);
+
 
   const skipGeo = useCallback(() => {
     window.localStorage.setItem("se.geoConsent", "denied");
