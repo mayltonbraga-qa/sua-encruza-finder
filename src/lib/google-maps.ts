@@ -37,19 +37,42 @@ export function loadGoogleMaps(): Promise<typeof window.google> {
   return loadPromise;
 }
 
-// Dark map style matching the spiritual palette
-export const MAP_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#1a1010" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#0e0707" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#a89472" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2b1b18" }] },
-  { featureType: "road.arterial", elementType: "geometry", stylers: [{ color: "#3b2420" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#5a2a22" }] },
-  { featureType: "road", elementType: "labels.text.fill", stylers: [{ color: "#c6a86a" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0a0606" }] },
-  { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#6e5034" }] },
+// Map styles matching "Pedra quente" (light + dark)
+export const MAP_STYLE_LIGHT = [
+  { elementType: "geometry", stylers: [{ color: "#FAF9F7" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#FAF9F7" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#57534E" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#FFFFFF" }] },
+  { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#E7E5E4" }] },
+  { featureType: "road.arterial", elementType: "geometry", stylers: [{ color: "#EFEDE9" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#D6D3D1" }] },
+  { featureType: "road", elementType: "labels.text.fill", stylers: [{ color: "#44403C" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#DDE3E8" }] },
   { featureType: "poi", elementType: "labels", stylers: [{ visibility: "off" }] },
   { featureType: "transit", stylers: [{ visibility: "off" }] },
-  { featureType: "landscape", elementType: "geometry", stylers: [{ color: "#1a0e0c" }] },
-  { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#3a2018" }] },
+  { featureType: "landscape", elementType: "geometry", stylers: [{ color: "#EFEDE9" }] },
+  { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#D6D3D1" }] },
 ];
+
+export const MAP_STYLE_DARK = [
+  { elementType: "geometry", stylers: [{ color: "#161615" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#161615" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#A7A29F" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2E2E2C" }] },
+  { featureType: "road.arterial", elementType: "geometry", stylers: [{ color: "#3A3937" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#4A4845" }] },
+  { featureType: "road", elementType: "labels.text.fill", stylers: [{ color: "#ECE7E2" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0E0E0D" }] },
+  { featureType: "poi", elementType: "labels", stylers: [{ visibility: "off" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+  { featureType: "landscape", elementType: "geometry", stylers: [{ color: "#242423" }] },
+  { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#3A3937" }] },
+];
+
+export function prefersDark(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+}
+
+export function getMapStyle() {
+  return prefersDark() ? MAP_STYLE_DARK : MAP_STYLE_LIGHT;
+}

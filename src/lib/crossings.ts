@@ -1,14 +1,16 @@
 export type CrossingType = "cruz" | "t" | "multipla";
 
 export interface Crossing {
-  id: number; // OSM node id
+  id: number; // OSM node id (smallest id when several nodes were merged into one crossing)
   lat: number;
   lng: number;
   type: CrossingType;
-  degree: number; // number of ways meeting
+  degree: number; // number of distinct roads (arms) leaving the crossing
   streets: string[];
   distanceMeters?: number;
   isolated?: boolean; // far from busy roads
+  roadClasses?: string[]; // OSM highway classes that meet here (residential, tertiary...)
+  roundabout?: boolean; // part of a roundabout
 }
 
 export function classifyDegree(degree: number): CrossingType {
