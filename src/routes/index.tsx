@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/AppShell";
@@ -8,6 +8,7 @@ import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findCrossings } from "@/lib/crossings.functions";
+import { fetchCrossings } from "@/lib/overpass";
 import { formatDistance, TYPE_SHORT, type Crossing, type CrossingType } from "@/lib/crossings";
 import { geocode } from "@/lib/geocode.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,8 +23,6 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Localize encruzilhadas em cruz, em T e cruzamentos múltiplos próximos. Mapa, distância e Street View." },
       { property: "og:title", content: "Sua Encruza" },
       { property: "og:description", content: "Encontre o caminho certo para sua caminhada espiritual." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
     ],
   }),
   // Lets the profile screen reopen a past search: /?lat=..&lng=..&q=..
@@ -112,25 +111,6 @@ function HomePage() {
       });
     };
 
-    const ipFallback = async () => {
-      try {
-        const r = await fetch("https://ipapi.co/json/");
-        if (!r.ok) throw new Error("ip lookup");
-        const j = (await r.json()) as { latitude?: number; longitude?: number; city?: string };
-        if (typeof j.latitude === "number" && typeof j.longitude === "number") {
-          setCenter({ lat: j.latitude, lng: j.longitude });
-          toast.message("Posição aproximada pelo IP", {
-            id: toastId,
-            description: j.city ? `Centralizado em ${j.city}. Toque no alvo para tentar GPS novamente.` : "Toque no alvo para tentar GPS novamente.",
-          });
-          return true;
-        }
-      } catch {
-        /* ignore */
-      }
-      return false;
-    };
-
     const tryNext = (i: number) => {
       const { opts, label } = attempts[i];
       toast.loading("Localizando você…", {
@@ -155,16 +135,14 @@ function HomePage() {
             tryNext(i + 1);
             return;
           }
-          // All GPS attempts exhausted — try IP geolocation as last resort.
-          const ok = await ipFallback();
+          // All GPS attempts failed. We do NOT fall back to an IP lookup: that would send
+          // the user's IP to a third party without consent.
           setLocating(false);
-          if (!ok) {
-            toast.message("Não conseguimos sua localização", {
-              id: toastId,
-              description: "Mostrando São Paulo como ponto inicial. Toque no alvo para tentar novamente.",
-            });
-            setCenter((c) => c ?? { lat: -23.5505, lng: -46.6333 });
-          }
+          toast.message("Não conseguimos sua localização", {
+            id: toastId,
+            description: "Digite um endereço ou bairro na busca, ou toque no alvo para tentar de novo.",
+          });
+          setCenter((c) => c ?? DEFAULT_CENTER);
         },
         opts,
       );
@@ -201,11 +179,25 @@ function HomePage() {
     if (!point) return;
     setLoading(true);
     try {
-      const { crossings: data } = await find({ data: { lat: point.lat, lng: point.lng, radius } });
+      // 1) our server (cached, keeps the user's IP away from Overpass)
+      const r = await find({ data: { lat: point.lat, lng: point.lng, radius } }).catch(
+        (e: unknown) => ({ ok: false as const, reason: e instanceof Error ? e.message : "servidor indisponível" }),
+      );
+      let data: Crossing[];
+      if (r.ok) {
+        data = r.crossings;
+      } else {
+        // 2) fallback: ask Overpass directly from the device (works even if the server is blocked)
+        console.warn("[crossings] servidor falhou, consultando direto:", r.reason);
+        data = await fetchCrossings(point, radius);
+      }
       setCrossings(data);
       if (data.length === 0) toast.message("Nenhuma encruzilhada encontrada neste raio.");
-    } catch {
-      toast.error("O serviço de mapas está indisponível agora. Tente de novo em alguns minutos.");
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : "";
+      toast.error("Erro ao consultar o mapa. Tente novamente em instantes.", {
+        description: reason ? reason.slice(0, 180) : undefined,
+      });
     } finally {
       setLoading(false);
     }
@@ -268,10 +260,14 @@ function HomePage() {
               Para encontrar encruzilhadas próximas de você — em cruz, em T ou de múltiplas vias — precisamos acessar a sua localização atual.
             </p>
             <ul className="text-xs text-muted-foreground mt-4 space-y-1.5">
-              <li>• Usada apenas para centralizar o mapa e calcular distâncias.</li>
-              <li>• Não armazenamos nem compartilhamos sua posição.</li>
+              <li>• Usada para centralizar o mapa e procurar encruzilhadas perto de você.</li>
+              <li>• Não guardamos sua posição exata: para acelerar as buscas, mantemos só uma área aproximada (~300 m), sem ligação com você.</li>
+              <li>• O mapa e o Street View são do Google, que recebe o endereço de IP do seu aparelho.</li>
               <li>• Você pode revogar a permissão a qualquer momento.</li>
             </ul>
+            <Link to="/privacidade" className="block text-center text-xs text-muted-foreground underline underline-offset-2 mt-3">
+              Política de privacidade
+            </Link>
             <div className="flex flex-col gap-2 mt-6">
               <Button onClick={locate} className="h-11 bg-primary hover:bg-primary/90 text-primary-foreground">
                 <MapPin className="h-4 w-4 mr-2" /> Permitir localização

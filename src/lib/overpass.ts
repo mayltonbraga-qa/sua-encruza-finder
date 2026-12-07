@@ -1,30 +1,91 @@
-import { classifyDegree, haversine, type Crossing } from "./crossings";
+import { classifyDegree, haversine, type Crossing, type Traffic } from "./crossings";
 
 // Pure TypeScript, no DOM or React: this file can be reused as-is in the
 // React Native (Expo) version of the app.
 
-// Mirrors in order of reliability. Overpass answers 406/429/403 to requests it
-// does not recognise, so a mirror that is blocked today may be the only one
-// working tomorrow — always try them all before giving up.
 const ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
-  "https://overpass-api.de/api/interpreter",
 ];
+const ENDPOINT_TIMEOUT_MS = 20000;
 
-/** Overpass rejects requests without a descriptive User-Agent (406/429). */
-const USER_AGENT = "SuaEncruza/1.0 (https://sua-encruza-finder.lovable.app)";
+// --- Traffic estimate ("pouca movimentação") -------------------------------
+// OpenStreetMap has no traffic counts, so we estimate from the road types.
+/** Weight per OSM highway class; >= BUSY_WEIGHT_MIN counts as a busy road. */
+const BASE_WEIGHT: Record<string, number> = {
+  trunk: 5, primary: 4, secondary: 3, tertiary: 2,
+  unclassified: 1, residential: 1, road: 1,
+  living_street: 0, service: 0, track: 0,
+};
+export const BUSY_WEIGHT_MIN = 3;
+/** A busy road closer than this makes the crossing "média". */
+export const BUSY_NEAR_M = 80;
+/** How far we look for busy roads (also reported to the user). */
+export const BUSY_SEARCH_M = 150;
+/** Extra data fetched around the search area so busy roads just outside it are seen. */
+const BUSY_BUFFER_M = 120;
 
-/** Statuses worth trying again on the same mirror after a short wait. */
-const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504]);
-const ATTEMPTS_PER_ENDPOINT = 2;
-const BACKOFF_MS = [0, 1500];
-const REQUEST_TIMEOUT_MS = 25000;
+export function roadWeight(tags?: Record<string, string>): number {
+  const hw = tags?.highway;
+  if (!hw) return 0;
+  let w = BASE_WEIGHT[hw] ?? 1;
+  if (w >= 1) {
+    const lanes = parseInt(tags?.lanes ?? "", 10);
+    const speed = parseInt(tags?.maxspeed ?? "", 10);
+    if ((Number.isFinite(lanes) && lanes >= 3) || (Number.isFinite(speed) && speed >= 60)) w += 1;
+  }
+  return Math.min(w, 5);
+}
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** Roads considered "busy" (used for the "pouca movimentação" filter). */
-const BUSY_HIGHWAYS = new Set(["trunk", "primary", "secondary"]);
+/** Grid index of busy road segments, to find the nearest one without scanning them all. */
+class SegIndex {
+  private cellLat = 0.0015; // ~166 m, larger than BUSY_SEARCH_M
+  private cellLng: number;
+  private cells = new Map<string, Array<[LatLng, LatLng]>>();
+  constructor(refLat: number) {
+    this.cellLng = this.cellLat / Math.max(Math.cos((refLat * Math.PI) / 180), 0.2);
+  }
+  private key(i: number, j: number) {
+    return `${i}:${j}`;
+  }
+  add(a: LatLng, b: LatLng) {
+    const i0 = Math.floor(Math.min(a.lat, b.lat) / this.cellLat);
+    const i1 = Math.floor(Math.max(a.lat, b.lat) / this.cellLat);
+    const j0 = Math.floor(Math.min(a.lng, b.lng) / this.cellLng);
+    const j1 = Math.floor(Math.max(a.lng, b.lng) / this.cellLng);
+    for (let i = i0; i <= i1; i++) {
+      for (let j = j0; j <= j1; j++) {
+        const k = this.key(i, j);
+        let list = this.cells.get(k);
+        if (!list) this.cells.set(k, (list = []));
+        list.push([a, b]);
+      }
+    }
+  }
+  /** Distance in meters to the nearest segment, or null if none within maxM. */
+  nearest(p: LatLng, maxM: number): number | null {
+    const ci = Math.floor(p.lat / this.cellLat);
+    const cj = Math.floor(p.lng / this.cellLng);
+    const kx = 111320 * Math.cos((p.lat * Math.PI) / 180);
+    const ky = 110540;
+    let best = Infinity;
+    for (let i = ci - 1; i <= ci + 1; i++) {
+      for (let j = cj - 1; j <= cj + 1; j++) {
+        for (const [a, b] of this.cells.get(this.key(i, j)) ?? []) {
+          const ax = (a.lng - p.lng) * kx, ay = (a.lat - p.lat) * ky;
+          const bx = (b.lng - p.lng) * kx, by = (b.lat - p.lat) * ky;
+          const dx = bx - ax, dy = by - ay;
+          const len2 = dx * dx + dy * dy;
+          const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2));
+          const d = Math.hypot(ax + t * dx, ay + t * dy);
+          if (d < best) best = d;
+        }
+      }
+    }
+    return best <= maxM ? best : null;
+  }
+}
 
 /** Junction nodes closer than this (along the road) are merged into one crossing. */
 export const MERGE_DISTANCE_M = 25;
@@ -72,62 +133,48 @@ export async function fetchCrossings(
   radiusMeters: number,
   limit: number = MAX_RESULTS,
 ): Promise<Crossing[]> {
-  const query = buildQuery(center, radiusMeters);
-  let lastError: unknown;
+  // Query a bit wider than we report, so busy roads just outside the area are still seen.
+  const query = buildQuery(center, radiusMeters + BUSY_BUFFER_M);
+
+  let data: OsmResponse | undefined;
+  const errors: string[] = [];
+  // Public Overpass servers refuse anonymous clients; browsers add their own User-Agent,
+  // servers (our backend) must identify themselves.
+  const headers: Record<string, string> = {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Accept: "application/json",
+  };
+  if (typeof window === "undefined") headers["User-Agent"] = "SuaEncruza/1.0 (app de encruzilhadas; Brasil)";
 
   for (const url of ENDPOINTS) {
-    for (let attempt = 0; attempt < ATTEMPTS_PER_ENDPOINT; attempt++) {
-      if (BACKOFF_MS[attempt]) await sleep(BACKOFF_MS[attempt]);
-
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
-      try {
-        const res = await fetch(url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": USER_AGENT,
-          },
-          body: "data=" + encodeURIComponent(query),
-          signal: ctrl.signal,
-        });
-
-        if (!res.ok) {
-          lastError = new Error(`Overpass ${res.status}`);
-          // A hard rejection (403/406) will not change on a second try: move on.
-          if (!RETRYABLE_STATUS.has(res.status)) break;
-          continue;
-        }
-
-        const text = await res.text();
-        let json: OsmResponse & { remark?: string };
-        try {
-          json = JSON.parse(text) as OsmResponse & { remark?: string };
-        } catch {
-          // Mirrors answer 200 with an HTML error page when they are down.
-          lastError = new Error("Overpass sem dados");
-          break;
-        }
-        if (!Array.isArray(json.elements)) {
-          lastError = new Error("Overpass sem dados");
-          break;
-        }
-        // Overpass answers 200 with a partial result when it runs out of time/memory.
-        if (json.remark && /runtime error|timed out|out of memory/i.test(json.remark)) {
-          lastError = new Error(`Overpass incompleto: ${json.remark}`);
-          break;
-        }
-
-        return detectCrossings(json.elements, center, Math.min(radiusMeters, MAX_RADIUS_M), limit);
-      } catch (e) {
-        lastError = e;
-      } finally {
-        clearTimeout(timer);
+    const host = new URL(url).hostname;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ENDPOINT_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers,
+        body: "data=" + encodeURIComponent(query),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = (await res.json()) as OsmResponse & { remark?: string };
+      // Overpass answers 200 with a partial result when it runs out of time/memory.
+      if (json.remark && /runtime error|timed out|out of memory/i.test(json.remark)) {
+        throw new Error("resposta incompleta");
       }
+      data = json;
+      break;
+    } catch (e) {
+      const why = e instanceof Error ? (e.name === "AbortError" ? "tempo esgotado" : e.message) : "erro";
+      errors.push(`${host}: ${why}`);
+    } finally {
+      clearTimeout(timer);
     }
   }
+  if (!data) throw new Error(`Overpass indisponível (${errors.join("; ")})`);
 
-  throw lastError instanceof Error ? lastError : new Error("Overpass indisponível");
+  return detectCrossings(data.elements, center, Math.min(radiusMeters, MAX_RADIUS_M), limit);
 }
 
 // ---------------------------------------------------------------------------
@@ -261,6 +308,18 @@ export function detectCrossings(
     }
   }
 
+  // Busy-road index (for the traffic estimate).
+  const busyIndex = new SegIndex(center.lat);
+  for (const w of ways) {
+    if (roadWeight(w.tags) < BUSY_WEIGHT_MIN) continue;
+    const ids = w.nodes!;
+    for (let i = 1; i < ids.length; i++) {
+      const a = coords.get(ids[i - 1]);
+      const b = coords.get(ids[i]);
+      if (a && b) busyIndex.add(a, b);
+    }
+  }
+
   // 4. Build one Crossing per cluster.
   const clusters = new Map<number, number[]>();
   for (const j of junctions) {
@@ -302,21 +361,25 @@ export function detectCrossings(
 
     const names = new Set<string>();
     const classes = new Set<string>();
-    let busy = false;
+    let incident = 0; // heaviest road meeting here
     let round = false;
     for (const m of members) {
       if (roundaboutNodes.has(m)) round = true;
       for (const wid of nodeWays.get(m) ?? []) {
         const w = wayById.get(wid);
         const hw = w?.tags?.highway;
-        if (hw) {
-          classes.add(hw);
-          if (BUSY_HIGHWAYS.has(hw)) busy = true;
-        }
+        if (hw) classes.add(hw);
+        incident = Math.max(incident, roadWeight(w?.tags));
         const name = w?.tags?.name || w?.tags?.ref;
         if (name) names.add(name);
       }
     }
+
+    const nearest = busyIndex.nearest(pos, BUSY_SEARCH_M);
+    const traffic: Traffic =
+      incident >= BUSY_WEIGHT_MIN ? "alta"
+      : incident === 2 || (nearest != null && nearest <= BUSY_NEAR_M) ? "media"
+      : "baixa";
 
     crossings.push({
       id: root,
@@ -326,7 +389,9 @@ export function detectCrossings(
       type: classifyDegree(degree),
       streets: Array.from(names).slice(0, 4),
       distanceMeters: distance,
-      isolated: !busy,
+      isolated: traffic === "baixa",
+      traffic,
+      busyNearMeters: traffic !== "alta" && nearest != null ? Math.round(nearest) : undefined,
       roadClasses: Array.from(classes),
       roundabout: round || undefined,
     });

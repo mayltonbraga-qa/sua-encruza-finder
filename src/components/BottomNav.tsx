@@ -23,7 +23,7 @@ export function BottomNav() {
                   active ? "text-gold" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <Icon className={`h-5 w-5 ${active ? "drop-shadow-[0_0_6px_rgba(196,168,106,0.5)]" : ""}`} />
+                <Icon className={`h-5 w-5 `} />
                 <span className="font-medium">{label}</span>
               </Link>
             </li>

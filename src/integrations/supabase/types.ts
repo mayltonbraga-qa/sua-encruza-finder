@@ -160,6 +160,7 @@ export type Database = {
         Row: {
           comment: string | null
           created_at: string
+          hidden: boolean
           id: string
           osm_node_id: number
           rating: number
@@ -169,6 +170,7 @@ export type Database = {
         Insert: {
           comment?: string | null
           created_at?: string
+          hidden?: boolean
           id?: string
           osm_node_id: number
           rating: number
@@ -177,6 +179,7 @@ export type Database = {
         Update: {
           comment?: string | null
           created_at?: string
+          hidden?: boolean
           id?: string
           osm_node_id?: number
           rating?: number

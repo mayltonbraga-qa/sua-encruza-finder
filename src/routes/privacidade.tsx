@@ -1,0 +1,93 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { AppShell, ScreenHeader } from "@/components/AppShell";
+
+// DRAFT written from what the app actually does today. Have it reviewed (ideally by a
+// lawyer familiar with LGPD) and fill in CONTACT before publishing in the Play Store.
+const CONTACT = "[defina um e-mail de contato]";
+const UPDATED = "dezembro de 2026";
+
+export const Route = createFileRoute("/privacidade")({
+  head: () => ({
+    meta: [
+      { title: "Política de privacidade — Sua Encruza" },
+      { name: "description", content: "Como o Sua Encruza trata sua localização, sua conta e seus dados." },
+    ],
+  }),
+  component: PrivacyPage,
+});
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-6">
+      <h2 className="font-display text-lg text-gold">{title}</h2>
+      <div className="divider-gold my-2" />
+      <div className="text-sm text-muted-foreground leading-relaxed space-y-2">{children}</div>
+    </section>
+  );
+}
+
+function PrivacyPage() {
+  return (
+    <AppShell>
+      <ScreenHeader title="Privacidade" subtitle={`Atualizada em ${UPDATED}`} />
+      <div className="px-5 pb-8">
+        <Section title="Resumo">
+          <p>
+            O Sua Encruza usa sua localização só para mostrar o mapa e achar encruzilhadas perto de você.
+            Você pode usar o app sem criar conta.
+          </p>
+        </Section>
+
+        <Section title="Localização">
+          <p>
+            Com a sua permissão, usamos a posição do aparelho para centralizar o mapa e calcular distâncias. Nosso
+            servidor recebe essa posição para fazer a busca, mas <strong>não a guarda</strong>. Guardamos apenas uma
+            área aproximada (arredondada em cerca de 275 m) com as encruzilhadas encontradas, por até 30 dias, sem
+            ligação com você, para acelerar buscas de outras pessoas na mesma região.
+          </p>
+          <p>Você pode revogar a permissão nas configurações do aparelho a qualquer momento.</p>
+        </Section>
+
+        <Section title="Conta (opcional)">
+          <p>
+            Se você criar uma conta (e-mail e senha, ou login com Google), guardamos seu e-mail e, quando o Google
+            informa, seu nome e foto. Com a conta você pode salvar:
+          </p>
+          <ul className="list-disc pl-5 space-y-1">
+            <li>favoritos;</li>
+            <li>histórico das suas buscas de endereço (as 30 mais recentes; você pode apagar no Perfil);</li>
+            <li>avaliações e comentários. Os comentários aparecem para os outros usuários sem o seu nome.</li>
+          </ul>
+        </Section>
+
+        <Section title="Serviços de terceiros">
+          <ul className="list-disc pl-5 space-y-1">
+            <li>
+              <strong>Google (Maps, Street View e geocodificação):</strong> exibe o mapa e o Street View e recebe o
+              endereço de IP e dados técnicos do seu aparelho. Os endereços que você digita na busca são enviados ao
+              Google pelo nosso servidor para encontrar o local.
+            </li>
+            <li>
+              <strong>OpenStreetMap (Overpass):</strong> fonte dos dados de ruas. Normalmente a consulta é feita
+              pelo nosso servidor, sem o seu IP. Se o servidor estiver indisponível, o app consulta direto do seu
+              aparelho e o serviço passa a receber o seu IP.
+            </li>
+            <li>
+              <strong>Supabase e hospedagem:</strong> guardam a conta e os dados acima e podem manter registros
+              técnicos de funcionamento.
+            </li>
+          </ul>
+          <p>Não vendemos seus dados nem usamos publicidade.</p>
+        </Section>
+
+        <Section title="Seus direitos">
+          <p>
+            Você pode pedir acesso, correção ou exclusão dos seus dados, inclusive da conta inteira. O histórico, as
+            avaliações e os favoritos também podem ser apagados dentro do app.
+          </p>
+          <p>Contato: {CONTACT}</p>
+        </Section>
+      </div>
+    </AppShell>
+  );
+}

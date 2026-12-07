@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { loadGoogleMaps, getMapStyle } from "@/lib/google-maps";
+import { getMapStyle, loadGoogleMaps, prefersDark } from "@/lib/google-maps";
 import type { Crossing } from "@/lib/crossings";
 
 interface Props {
@@ -10,11 +10,9 @@ interface Props {
   onCenterChange?: (c: { lat: number; lng: number }) => void;
 }
 
-const COLORS: Record<Crossing["type"], string> = {
-  cruz: "#c4a86a",
-  t: "#a4503d",
-  multipla: "#e8c47a",
-};
+// Marker colors follow the "Pedra quente" palette (primary / error / warning)
+const COLORS_LIGHT: Record<Crossing["type"], string> = { cruz: "#44403C", t: "#DC2626", multipla: "#D97706" };
+const COLORS_DARK: Record<Crossing["type"], string> = { cruz: "#ECE7E2", t: "#F87171", multipla: "#FBBF24" };
 
 export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterChange }: Props) {
   const ref = useRef<HTMLDivElement>(null);
@@ -36,7 +34,7 @@ export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterC
           gestureHandling: "greedy",
           styles: getMapStyle(),
           clickableIcons: false,
-          backgroundColor: "#1a1010",
+          backgroundColor: prefersDark() ? "#161615" : "#FAF9F7",
         });
         if (onCenterChange) {
           mapRef.current.addListener("dragend", () => {
@@ -55,9 +53,9 @@ export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterC
           icon: {
             path: g.maps.SymbolPath.CIRCLE,
             scale: 7,
-            fillColor: "#ffffff",
+            fillColor: "#2563EB",
             fillOpacity: 1,
-            strokeColor: "#c4a86a",
+            strokeColor: "#FFFFFF",
             strokeWeight: 3,
           },
           zIndex: 999,
@@ -78,7 +76,8 @@ export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterC
       seen.add(c.id);
       let m = markersRef.current.get(c.id);
       const isSel = c.id === selectedId;
-      const color = COLORS[c.type];
+      const color = (prefersDark() ? COLORS_DARK : COLORS_LIGHT)[c.type];
+      const stroke = prefersDark() ? "#161615" : "#FAF9F7";
       if (!m) {
         m = new g.maps.Marker({
           position: { lat: c.lat, lng: c.lng },
@@ -88,7 +87,7 @@ export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterC
             scale: c.type === "cruz" ? (isSel ? 2.2 : 1.6) : isSel ? 8 : 6,
             fillColor: color,
             fillOpacity: 0.95,
-            strokeColor: "#1a0e0c",
+            strokeColor: stroke,
             strokeWeight: 1.5,
           },
           zIndex: isSel ? 500 : 100,
@@ -101,7 +100,7 @@ export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterC
           scale: c.type === "cruz" ? (isSel ? 2.2 : 1.6) : isSel ? 8 : 6,
           fillColor: color,
           fillOpacity: 0.95,
-          strokeColor: "#1a0e0c",
+          strokeColor: stroke,
           strokeWeight: 1.5,
         });
         m.setZIndex(isSel ? 500 : 100);

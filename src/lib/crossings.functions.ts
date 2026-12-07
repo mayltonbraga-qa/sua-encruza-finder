@@ -14,6 +14,7 @@ export const findCrossings = createServerFn({ method: "POST" })
     return { lat, lng, radius: Number.isFinite(radius) ? radius : 1000 };
   })
   .handler(async ({ data }) => {
+    try {
     // Admin client only inside the handler: *.functions.ts ships to the client bundle.
     const store: CacheStore = {
       async get(key) {
@@ -41,5 +42,12 @@ export const findCrossings = createServerFn({ method: "POST" })
       { lat: data.lat, lng: data.lng },
       data.radius,
     );
-    return { crossings, source };
+    return { ok: true as const, crossings, source };
+    } catch (e) {
+      // Return the reason instead of throwing: thrown server errors reach the app as a
+      // generic failure and hide what went wrong.
+      console.error("[crossings] busca falhou", e);
+      const reason = e instanceof Error ? e.message : "erro desconhecido";
+      return { ok: false as const, reason: reason.slice(0, 200) };
+    }
   });

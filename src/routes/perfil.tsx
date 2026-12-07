@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AppShell, ScreenHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,6 @@ export const Route = createFileRoute("/perfil")({
     meta: [
       { title: "Perfil — Sua Encruza" },
       { name: "description", content: "Seu perfil, histórico e configurações no Sua Encruza." },
-      { property: "og:title", content: "Perfil — Sua Encruza" },
-      { property: "og:description", content: "Seu perfil, histórico e configurações no Sua Encruza." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ProfilePage,
@@ -160,6 +156,11 @@ function ProfilePage() {
 
         <div className="mt-8 text-center text-[11px] text-muted-foreground italic">
           Sua Encruza · com respeito a todas as tradições
+        </div>
+        <div className="mt-2 text-center text-[11px]">
+          <Link to="/privacidade" className="text-muted-foreground underline underline-offset-2">
+            Política de privacidade
+          </Link>
         </div>
       </div>
     </AppShell>

@@ -3,10 +3,17 @@ import { useServerFn } from "@tanstack/react-start";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { reverseGeocode } from "@/lib/geocode.functions";
-import { formatDistance, formatWalkTime, TYPE_LABEL, TYPE_SHORT, type Crossing } from "@/lib/crossings";
+import { formatDistance, formatWalkTime, TRAFFIC_LABEL, TYPE_LABEL, TYPE_SHORT, type Crossing, type Traffic } from "@/lib/crossings";
 import { supabase } from "@/integrations/supabase/client";
+import { RatingSection } from "@/components/RatingSection";
 import { Heart, Navigation, Share2, MapPin } from "lucide-react";
 import { toast } from "sonner";
+
+const TRAFFIC_CLASS: Record<Traffic, string> = {
+  baixa: "text-success",
+  media: "text-warning",
+  alta: "text-destructive",
+};
 
 interface Props {
   crossing: Crossing | null;
@@ -133,6 +140,26 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
           </div>
         </div>
 
+        {crossing.traffic && (
+          <div className="px-5 mt-4">
+            <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Movimento estimado</div>
+            <div className="text-sm">
+              <span className={`font-medium ${TRAFFIC_CLASS[crossing.traffic]}`}>{TRAFFIC_LABEL[crossing.traffic]}</span>
+              {crossing.busyNearMeters != null && (
+                <span className="text-muted-foreground"> · via movimentada a ~{crossing.busyNearMeters} m</span>
+              )}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Estimativa pelo tipo das vias no mapa; não é contagem real de tráfego.
+            </p>
+            {crossing.traffic === "baixa" && (
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Lugares com pouco movimento podem ser isolados: prefira ir acompanhado e evite a noite.
+              </p>
+            )}
+          </div>
+        )}
+
         {crossing.streets.length > 0 && (
           <div className="px-5 mt-4">
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Vias que se cruzam</div>
@@ -161,6 +188,8 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
             )}
           </div>
         </div>
+
+        <RatingSection osmNodeId={crossing.id} />
 
         <div className="px-5 pt-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] flex flex-col gap-2">
           <a href={routeUrl} target="_blank" rel="noopener noreferrer" className="w-full">

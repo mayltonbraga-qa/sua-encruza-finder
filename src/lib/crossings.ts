@@ -1,5 +1,7 @@
 export type CrossingType = "cruz" | "t" | "multipla";
 
+export type Traffic = "baixa" | "media" | "alta";
+
 export interface Crossing {
   id: number; // OSM node id (smallest id when several nodes were merged into one crossing)
   lat: number;
@@ -8,7 +10,9 @@ export interface Crossing {
   degree: number; // number of distinct roads (arms) leaving the crossing
   streets: string[];
   distanceMeters?: number;
-  isolated?: boolean; // far from busy roads
+  isolated?: boolean; // traffic === "baixa" (kept for older code)
+  traffic?: Traffic; // estimated from road types, NOT a real traffic count
+  busyNearMeters?: number; // distance to the nearest busy road (only when one is close)
   roadClasses?: string[]; // OSM highway classes that meet here (residential, tertiary...)
   roundabout?: boolean; // part of a roundabout
 }
@@ -53,4 +57,10 @@ export const TYPE_SHORT: Record<CrossingType, string> = {
   cruz: "Cruz (4 vias)",
   t: "T (3 vias)",
   multipla: "Múltiplas saídas",
+};
+
+export const TRAFFIC_LABEL: Record<Traffic, string> = {
+  baixa: "Baixo",
+  media: "Médio",
+  alta: "Alto",
 };
