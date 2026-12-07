@@ -14,6 +14,25 @@ export type Database = {
   }
   public: {
     Tables: {
+      crossing_cache: {
+        Row: {
+          cache_key: string
+          fetched_at: string
+          payload: Json
+        }
+        ComputedFields: never
+        Insert: {
+          cache_key: string
+          fetched_at?: string
+          payload: Json
+        }
+        Update: {
+          cache_key?: string
+          fetched_at?: string
+          payload?: Json
+        }
+        Relationships: []
+      }
       favorites: {
         Row: {
           address: string | null
@@ -104,10 +123,36 @@ export type Database = {
         }
         Relationships: []
       }
+      rating_reports: {
+        Row: {
+          created_at: string
+          id: string
+          rating_id: string
+          reason: string
+          reporter_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          rating_id: string
+          reason?: string
+          reporter_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          rating_id?: string
+          reason?: string
+          reporter_id?: string
+        }
+        Relationships: []
+      }
       ratings: {
         Row: {
           comment: string | null
           created_at: string
+          hidden: boolean
           id: string
           osm_node_id: number
           rating: number
@@ -117,6 +162,7 @@ export type Database = {
         Insert: {
           comment?: string | null
           created_at?: string
+          hidden?: boolean
           id?: string
           osm_node_id: number
           rating: number
@@ -125,6 +171,7 @@ export type Database = {
         Update: {
           comment?: string | null
           created_at?: string
+          hidden?: boolean
           id?: string
           osm_node_id?: number
           rating?: number
