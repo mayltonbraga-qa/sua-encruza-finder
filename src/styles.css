@@ -25,61 +25,90 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  /* Legacy aliases kept so existing components keep working */
   --color-gold: var(--gold);
   --color-gold-foreground: var(--gold-foreground);
   --color-blood: var(--blood);
   --color-graphite: var(--graphite);
   --font-display: "Cormorant Garamond", "Times New Roman", serif;
   --font-sans: "Inter", system-ui, sans-serif;
-  --shadow-altar: 0 30px 80px -20px color-mix(in oklab, var(--blood) 35%, transparent);
-  --shadow-soft: 0 10px 30px -15px oklch(0 0 0 / 0.6);
-  --gradient-night: radial-gradient(ellipse at top, oklch(0.22 0.04 25) 0%, oklch(0.13 0.01 25) 60%, oklch(0.08 0.005 25) 100%);
-  --gradient-gold: linear-gradient(135deg, oklch(0.78 0.12 85) 0%, oklch(0.62 0.13 70) 100%);
-  --gradient-blood: linear-gradient(135deg, oklch(0.42 0.16 25) 0%, oklch(0.28 0.12 22) 100%);
+  --shadow-altar: 0 20px 50px -20px color-mix(in oklab, var(--text) 35%, transparent);
+  --shadow-soft: 0 8px 24px -14px color-mix(in oklab, var(--text) 40%, transparent);
+  --gradient-night: linear-gradient(var(--background), var(--background));
+  --gradient-gold: linear-gradient(var(--primary), var(--primary));
+  --gradient-blood: linear-gradient(var(--primary), var(--primary));
 }
 
+/* Pedra quente */
 :root {
   --radius: 0.875rem;
-  /* Night-of-encruzilhada palette: preto, vermelho escuro, dourado discreto, grafite */
-  --background: oklch(0.13 0.01 25);
-  --foreground: oklch(0.94 0.01 80);
-  --card: oklch(0.18 0.015 25);
-  --card-foreground: oklch(0.94 0.01 80);
-  --popover: oklch(0.16 0.015 25);
-  --popover-foreground: oklch(0.94 0.01 80);
-  --primary: oklch(0.42 0.16 25);
-  --primary-foreground: oklch(0.96 0.02 85);
-  --secondary: oklch(0.24 0.015 25);
-  --secondary-foreground: oklch(0.92 0.01 80);
-  --muted: oklch(0.22 0.01 25);
-  --muted-foreground: oklch(0.66 0.02 70);
-  --accent: oklch(0.7 0.12 80);
-  --accent-foreground: oklch(0.15 0.01 25);
-  --destructive: oklch(0.55 0.22 27);
-  --destructive-foreground: oklch(0.98 0.01 80);
-  --border: oklch(0.28 0.01 25);
-  --input: oklch(0.22 0.01 25);
-  --ring: oklch(0.7 0.12 80);
-  --gold: oklch(0.74 0.12 82);
-  --gold-foreground: oklch(0.14 0.01 25);
-  --blood: oklch(0.42 0.16 25);
-  --graphite: oklch(0.28 0.008 25);
+
+  /* Raw palette */
+  --background: #FAF9F7;
+  --surface: #EFEDE9;
+  --primary: #44403C;
+  --accent: #A8A29E;
+  --text: #1C1917;
+  --success: #16A34A;
+  --warning: #D97706;
+  --error: #DC2626;
+  --info: #2563EB;
+
+  /* Semantic tokens used by the UI components */
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--background);
+  --popover-foreground: var(--text);
+  --primary-foreground: #FAF9F7;
+  --secondary: color-mix(in oklab, var(--surface) 70%, var(--accent));
+  --secondary-foreground: var(--text);
+  --muted: var(--surface);
+  /* a bit darker than --accent so small text keeps readable contrast */
+  --muted-foreground: color-mix(in oklab, var(--text) 62%, var(--background));
+  --accent-foreground: var(--text);
+  --destructive: var(--error);
+  --destructive-foreground: #FFFFFF;
+  --border: color-mix(in oklab, var(--text) 14%, var(--background));
+  --input: var(--border);
+  --ring: var(--primary);
+
+  /* Legacy aliases */
+  --gold: var(--primary);
+  --gold-foreground: var(--primary-foreground);
+  --blood: var(--primary);
+  --graphite: var(--surface);
 }
 
-.dark {
-  /* Same as root — app is dark by default */
-  --background: oklch(0.13 0.01 25);
-  --foreground: oklch(0.94 0.01 80);
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #161615;
+    --surface: #242423;
+    --primary: #ECE7E2;
+    --accent: #A7A29F;
+    --text: #EFEEED;
+    --success: #4ADE80;
+    --warning: #FBBF24;
+    --error: #F87171;
+    --info: #60A5FA;
+
+    --primary-foreground: #161615;
+    --destructive-foreground: #161615;
+  }
 }
 
 @layer base {
   * { border-color: var(--color-border); }
+  html { color-scheme: light dark; }
   html, body, #root { height: 100%; }
   body {
-    background: var(--gradient-night);
+    background: var(--background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -99,7 +128,7 @@
 
 /* Hairline gold divider used in headers / cards */
 @utility divider-gold {
-  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--gold) 60%, transparent), transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent) 80%, transparent), transparent);
   height: 1px;
 }
 
