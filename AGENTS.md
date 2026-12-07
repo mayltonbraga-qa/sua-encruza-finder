@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Apply database changes through the migration tool and retain its generated Drizzle journal so deployed schema and client types remain synchronized.
+- Keep direct ratings reads owner-scoped and use a fixed, per-crossing public projection without author identifiers so community reviews do not expose user identities.

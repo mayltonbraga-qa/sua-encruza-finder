@@ -35,12 +35,7 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
     // Public list never includes author ids; the user's own rating is fetched separately.
     const [{ data: u }, { data: pub }] = await Promise.all([
       supabase.auth.getUser(),
-      supabase
-        .from("ratings")
-        .select("id, rating, comment, created_at")
-        .eq("osm_node_id", osmNodeId)
-        .order("created_at", { ascending: false })
-        .limit(100),
+      supabase.rpc("get_public_ratings", { _osm_node_id: osmNodeId }),
     ]);
     const uid = u.user?.id ?? null;
     let own: { id: string; rating: number; comment: string | null } | null = null;

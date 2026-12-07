@@ -15,6 +15,13 @@
       "when": 1796673893327,
       "tag": "0001_restore_rating_reports_table",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796674082918,
+      "tag": "0002_protect_rating_authors",
+      "breakpoints": true
     }
   ]
 }

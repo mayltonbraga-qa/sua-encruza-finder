@@ -189,7 +189,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_public_ratings: {
+        Args: { _osm_node_id: number }
+        Returns: {
+          comment: string
+          created_at: string
+          id: string
+          rating: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
