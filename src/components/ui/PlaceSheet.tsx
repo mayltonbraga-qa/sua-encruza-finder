@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { reverseGeocode } from "@/lib/geocode.functions";
 import { formatDistance, formatWalkTime, TYPE_LABEL, TYPE_SHORT, type Crossing } from "@/lib/crossings";
 import { supabase } from "@/integrations/supabase/client";
-import { RatingSection } from "@/components/RatingSection";
+import { RatingSection } from "@/components/ui/RatingSection";
 import { Heart, Navigation, Share2, MapPin } from "lucide-react";
 import { toast } from "sonner";
 
@@ -86,8 +86,9 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
   }
 
   async function share() {
-    const url = `https://www.google.com/maps?q=${crossing!.lat},${crossing!.lng}`;
-    const text = `${TYPE_LABEL[crossing!.type]} — Sua Encruza`;
+    if (!crossing) return;
+    const url = `https://www.google.com/maps?q=${crossing.lat},${crossing.lng}`;
+    const text = `${TYPE_LABEL[crossing.type]} — Sua Encruza`;
     if (navigator.share) {
       try { await navigator.share({ title: text, text, url }); } catch {}
     } else {

@@ -70,8 +70,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "Sua Encruza — Encontre o caminho certo" },
       { name: "twitter:description", content: "Encontre encruzilhadas em cruz, em T e cruzamentos próximos a você para sua caminhada espiritual." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/12648dbe-74b6-4e2d-8c04-e33cfc55810c/id-preview-b5351413--11642e56-699b-4fea-9edf-ed77ee3c2b39.lovable.app-1782646849806.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/12648dbe-74b6-4e2d-8c04-e33cfc55810c/id-preview-b5351413--11642e56-699b-4fea-9edf-ed77ee3c2b39.lovable.app-1782646849806.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

@@ -22,6 +22,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Localize encruzilhadas em cruz, em T e cruzamentos múltiplos próximos. Mapa, distância e Street View." },
       { property: "og:title", content: "Sua Encruza" },
       { property: "og:description", content: "Encontre o caminho certo para sua caminhada espiritual." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   // Lets the profile screen reopen a past search: /?lat=..&lng=..&q=..

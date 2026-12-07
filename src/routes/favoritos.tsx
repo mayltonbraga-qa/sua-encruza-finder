@@ -24,6 +24,10 @@ export const Route = createFileRoute("/favoritos")({
     meta: [
       { title: "Favoritos — Sua Encruza" },
       { name: "description", content: "Sua lista pessoal de encruzilhadas salvas." },
+      { property: "og:title", content: "Favoritos — Sua Encruza" },
+      { property: "og:description", content: "Sua lista pessoal de encruzilhadas salvas." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: FavoritesPage,

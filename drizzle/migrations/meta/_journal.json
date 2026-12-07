@@ -8,6 +8,13 @@
       "when": 1796673822430,
       "tag": "0000_crossing_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796673893327,
+      "tag": "0001_restore_rating_reports_table",
+      "breakpoints": true
     }
   ]
 }

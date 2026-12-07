@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { loadGoogleMaps, MAP_STYLE } from "@/lib/google-maps";
+import { loadGoogleMaps, getMapStyle } from "@/lib/google-maps";
 import type { Crossing } from "@/lib/crossings";
 
 interface Props {
@@ -34,7 +34,7 @@ export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterC
           disableDefaultUI: true,
           zoomControl: true,
           gestureHandling: "greedy",
-          styles: MAP_STYLE,
+          styles: getMapStyle(),
           clickableIcons: false,
           backgroundColor: "#1a1010",
         });

@@ -14,6 +14,10 @@ export const Route = createFileRoute("/perfil")({
     meta: [
       { title: "Perfil — Sua Encruza" },
       { name: "description", content: "Seu perfil, histórico e configurações no Sua Encruza." },
+      { property: "og:title", content: "Perfil — Sua Encruza" },
+      { property: "og:description", content: "Seu perfil, histórico e configurações no Sua Encruza." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ProfilePage,

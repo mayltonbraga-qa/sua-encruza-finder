@@ -15,6 +15,10 @@ export const Route = createFileRoute("/auth")({
     meta: [
       { title: "Entrar — Sua Encruza" },
       { name: "description", content: "Entre para salvar suas encruzilhadas favoritas e seu histórico de caminhada." },
+      { property: "og:title", content: "Entrar — Sua Encruza" },
+      { property: "og:description", content: "Entre para salvar suas encruzilhadas favoritas e seu histórico de caminhada." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: AuthPage,
