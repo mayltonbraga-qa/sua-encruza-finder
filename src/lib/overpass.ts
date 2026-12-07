@@ -3,10 +3,25 @@ import { classifyDegree, haversine, type Crossing } from "./crossings";
 // Pure TypeScript, no DOM or React: this file can be reused as-is in the
 // React Native (Expo) version of the app.
 
+// Mirrors in order of reliability. Overpass answers 406/429/403 to requests it
+// does not recognise, so a mirror that is blocked today may be the only one
+// working tomorrow — always try them all before giving up.
 const ENDPOINTS = [
-  "https://overpass-api.de/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass-api.de/api/interpreter",
 ];
+
+/** Overpass rejects requests without a descriptive User-Agent (406/429). */
+const USER_AGENT = "SuaEncruza/1.0 (https://sua-encruza-finder.lovable.app)";
+
+/** Statuses worth trying again on the same mirror after a short wait. */
+const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504]);
+const ATTEMPTS_PER_ENDPOINT = 2;
+const BACKOFF_MS = [0, 1500];
+const REQUEST_TIMEOUT_MS = 25000;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Roads considered "busy" (used for the "pouca movimentação" filter). */
 const BUSY_HIGHWAYS = new Set(["trunk", "primary", "secondary"]);
@@ -58,36 +73,61 @@ export async function fetchCrossings(
   limit: number = MAX_RESULTS,
 ): Promise<Crossing[]> {
   const query = buildQuery(center, radiusMeters);
-
-  let data: OsmResponse | undefined;
   let lastError: unknown;
+
   for (const url of ENDPOINTS) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 30000);
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: "data=" + encodeURIComponent(query),
-        signal: ctrl.signal,
-      });
-      if (!res.ok) throw new Error(`Overpass ${res.status}`);
-      const json = (await res.json()) as OsmResponse & { remark?: string };
-      // Overpass answers 200 with a partial result when it runs out of time/memory.
-      if (json.remark && /runtime error|timed out|out of memory/i.test(json.remark)) {
-        throw new Error(`Overpass incompleto: ${json.remark}`);
+    for (let attempt = 0; attempt < ATTEMPTS_PER_ENDPOINT; attempt++) {
+      if (BACKOFF_MS[attempt]) await sleep(BACKOFF_MS[attempt]);
+
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": USER_AGENT,
+          },
+          body: "data=" + encodeURIComponent(query),
+          signal: ctrl.signal,
+        });
+
+        if (!res.ok) {
+          lastError = new Error(`Overpass ${res.status}`);
+          // A hard rejection (403/406) will not change on a second try: move on.
+          if (!RETRYABLE_STATUS.has(res.status)) break;
+          continue;
+        }
+
+        const text = await res.text();
+        let json: OsmResponse & { remark?: string };
+        try {
+          json = JSON.parse(text) as OsmResponse & { remark?: string };
+        } catch {
+          // Mirrors answer 200 with an HTML error page when they are down.
+          lastError = new Error("Overpass sem dados");
+          break;
+        }
+        if (!Array.isArray(json.elements)) {
+          lastError = new Error("Overpass sem dados");
+          break;
+        }
+        // Overpass answers 200 with a partial result when it runs out of time/memory.
+        if (json.remark && /runtime error|timed out|out of memory/i.test(json.remark)) {
+          lastError = new Error(`Overpass incompleto: ${json.remark}`);
+          break;
+        }
+
+        return detectCrossings(json.elements, center, Math.min(radiusMeters, MAX_RADIUS_M), limit);
+      } catch (e) {
+        lastError = e;
+      } finally {
+        clearTimeout(timer);
       }
-      data = json;
-      break;
-    } catch (e) {
-      lastError = e;
-    } finally {
-      clearTimeout(timer);
     }
   }
-  if (!data) throw lastError instanceof Error ? lastError : new Error("Overpass indisponível");
 
-  return detectCrossings(data.elements, center, Math.min(radiusMeters, MAX_RADIUS_M), limit);
+  throw lastError instanceof Error ? lastError : new Error("Overpass indisponível");
 }
 
 // ---------------------------------------------------------------------------

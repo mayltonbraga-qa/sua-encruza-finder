@@ -205,7 +205,7 @@ function HomePage() {
       setCrossings(data);
       if (data.length === 0) toast.message("Nenhuma encruzilhada encontrada neste raio.");
     } catch {
-      toast.error("Erro ao consultar o mapa. Tente novamente em instantes.");
+      toast.error("O serviço de mapas está indisponível agora. Tente de novo em alguns minutos.");
     } finally {
       setLoading(false);
     }
