@@ -59,7 +59,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { name: "theme-color", content: "#1a0d0d" },
+      { name: "theme-color", content: "#FAF9F7", media: "(prefers-color-scheme: light)" },
+      { name: "theme-color", content: "#161615", media: "(prefers-color-scheme: dark)" },
       { title: "Sua Encruza — Encontre o caminho certo" },
       { name: "description", content: "Encontre encruzilhadas em cruz, em T e cruzamentos próximos a você para sua caminhada espiritual." },
       { name: "author", content: "Sua Encruza" },

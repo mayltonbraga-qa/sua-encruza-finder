@@ -4,7 +4,7 @@ import { AppShell, ScreenHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "@/components/Logo";
-import { LogOut, History, MapPin } from "lucide-react";
+import { LogOut, History, MapPin, X } from "lucide-react";
 import { toast } from "sonner";
 
 interface HistoryRow { id: string; query: string | null; latitude: number | null; longitude: number | null; created_at: string; }
@@ -21,7 +21,8 @@ export const Route = createFileRoute("/perfil")({
 
 function ProfilePage() {
   const navigate = useNavigate();
-  const [user, setUser] = useState<{ email: string | null; name: string | null } | null>(null);
+  const [user, setUser] = useState<{ id: string; email: string | null; name: string | null } | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [history, setHistory] = useState<HistoryRow[]>([]);
 
   useEffect(() => {
@@ -31,7 +32,7 @@ function ProfilePage() {
       if (!active) return;
       if (!data.user) { setUser(null); return; }
       const meta = (data.user.user_metadata ?? {}) as Record<string, any>;
-      setUser({ email: data.user.email ?? null, name: meta.full_name ?? meta.name ?? null });
+      setUser({ id: data.user.id, email: data.user.email ?? null, name: meta.full_name ?? meta.name ?? null });
       const { data: h } = await supabase
         .from("history")
         .select("id, query, latitude, longitude, created_at")
@@ -43,6 +44,30 @@ function ProfilePage() {
     const sub = supabase.auth.onAuthStateChange(() => load());
     return () => { active = false; sub.data.subscription.unsubscribe(); };
   }, []);
+
+  function openHistory(h: HistoryRow) {
+    if (h.latitude == null || h.longitude == null) {
+      toast.error("Esta busca não tem localização salva");
+      return;
+    }
+    navigate({ to: "/", search: { lat: h.latitude, lng: h.longitude, q: h.query ?? undefined } });
+  }
+
+  async function removeHistory(id: string) {
+    const { error } = await supabase.from("history").delete().eq("id", id);
+    if (error) { toast.error("Não foi possível remover"); return; }
+    setHistory((list) => list.filter((h) => h.id !== id));
+  }
+
+  async function clearHistory() {
+    if (!user) return;
+    if (!confirmClear) { setConfirmClear(true); setTimeout(() => setConfirmClear(false), 4000); return; }
+    const { error } = await supabase.from("history").delete().eq("user_id", user.id);
+    setConfirmClear(false);
+    if (error) { toast.error("Não foi possível limpar"); return; }
+    setHistory([]);
+    toast.success("Histórico limpo");
+  }
 
   async function signOut() {
     await supabase.auth.signOut();
@@ -86,7 +111,12 @@ function ProfilePage() {
             <div className="mt-6">
               <div className="flex items-center gap-2 mb-2">
                 <History className="h-4 w-4 text-gold" />
-                <h2 className="font-display text-lg">Histórico de buscas</h2>
+                <h2 className="font-display text-lg flex-1">Histórico de buscas</h2>
+                {history.length > 0 && (
+                  <Button variant="ghost" size="sm" onClick={clearHistory} className="text-xs text-muted-foreground h-7 px-2">
+                    {confirmClear ? "Toque para confirmar" : "Limpar"}
+                  </Button>
+                )}
               </div>
               <div className="divider-gold mb-3" />
               {history.length === 0 ? (
@@ -94,14 +124,28 @@ function ProfilePage() {
               ) : (
                 <ul className="flex flex-col gap-1.5">
                   {history.map((h) => (
-                    <li key={h.id} className="rounded-lg border border-border bg-card/60 p-3 flex items-center gap-3">
-                      <MapPin className="h-4 w-4 text-gold shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm truncate">{h.query ?? "Localização"}</div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {new Date(h.created_at).toLocaleString("pt-BR")}
+                    <li key={h.id} className="rounded-lg border border-border bg-card/60 flex items-center">
+                      <button
+                        type="button"
+                        onClick={() => openHistory(h)}
+                        className="flex-1 min-w-0 p-3 flex items-center gap-3 text-left hover:bg-card/80 rounded-l-lg"
+                      >
+                        <MapPin className="h-4 w-4 text-gold shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm truncate">{h.query ?? "Localização"}</div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {new Date(h.created_at).toLocaleString("pt-BR")}
+                          </div>
                         </div>
-                      </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeHistory(h.id)}
+                        aria-label="Remover do histórico"
+                        className="p-3 text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
                     </li>
                   ))}
                 </ul>

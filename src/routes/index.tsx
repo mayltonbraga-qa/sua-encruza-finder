@@ -7,10 +7,11 @@ import { PlaceSheet } from "@/components/PlaceSheet";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fetchCrossings } from "@/lib/overpass";
+import { findCrossings } from "@/lib/crossings.functions";
 import { formatDistance, TYPE_SHORT, type Crossing, type CrossingType } from "@/lib/crossings";
 import { geocode } from "@/lib/geocode.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { recordSearch } from "@/lib/history";
 import { Search, Locate, Loader2, SlidersHorizontal, MapPin } from "lucide-react";
 import { toast } from "sonner";
 
@@ -23,8 +24,17 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: "Encontre o caminho certo para sua caminhada espiritual." },
     ],
   }),
+  // Lets the profile screen reopen a past search: /?lat=..&lng=..&q=..
+  validateSearch: (s: Record<string, unknown>): { lat?: number; lng?: number; q?: string } => {
+    const lat = Number(s.lat);
+    const lng = Number(s.lng);
+    const ok = s.lat != null && s.lng != null && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    return ok ? { lat, lng, q: typeof s.q === "string" ? s.q.slice(0, 200) : undefined } : {};
+  },
   component: HomePage,
 });
+
+const DEFAULT_CENTER = { lat: -23.5505, lng: -46.6333 };
 
 const RADIUS_OPTIONS = [
   { label: "500 m", value: 500 },
@@ -57,6 +67,7 @@ function HomePage() {
     return v === "granted" || v === "denied" ? v : "pending";
   });
   const geo = useServerFn(geocode);
+  const find = useServerFn(findCrossings);
 
   const [locating, setLocating] = useState(false);
 
@@ -167,17 +178,28 @@ function HomePage() {
     setCenter({ lat: -23.5505, lng: -46.6333 });
   }, []);
 
+  // Runs once (and when the URL asks for another place). It must NOT depend on
+  // `center`: locate() sets the center, which used to trigger locate() again in a
+  // loop and overwrite address searches with the GPS position.
+  const urlSearch = Route.useSearch();
+  const fromUrl = urlSearch.lat != null && urlSearch.lng != null;
   useEffect(() => {
+    if (urlSearch.lat != null && urlSearch.lng != null) {
+      setCenter({ lat: urlSearch.lat, lng: urlSearch.lng });
+      if (urlSearch.q) setQuery(urlSearch.q);
+      return;
+    }
     if (geoConsent === "granted") locate();
-    else if (geoConsent === "denied" && !center) setCenter({ lat: -23.5505, lng: -46.6333 });
-  }, [geoConsent, locate, center]);
+    else if (geoConsent === "denied") setCenter((c) => c ?? DEFAULT_CENTER);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlSearch.lat, urlSearch.lng]);
 
   const search = useCallback(async (c?: { lat: number; lng: number } | null) => {
     const point = c ?? center;
     if (!point) return;
     setLoading(true);
     try {
-      const data = await fetchCrossings(point, radius);
+      const { crossings: data } = await find({ data: { lat: point.lat, lng: point.lng, radius } });
       setCrossings(data);
       if (data.length === 0) toast.message("Nenhuma encruzilhada encontrada neste raio.");
     } catch {
@@ -185,7 +207,7 @@ function HomePage() {
     } finally {
       setLoading(false);
     }
-  }, [center, radius]);
+  }, [center, radius, find]);
 
   // Auto-search when center first set or radius changes
   useEffect(() => { if (center) search(center); }, [center, radius]);
@@ -197,10 +219,7 @@ function HomePage() {
       const r = await geo({ data: { q: query } });
       if (r.lat == null || r.lng == null) { toast.error("Endereço não encontrado"); return; }
       setCenter({ lat: r.lat, lng: r.lng });
-      const { data: u } = await supabase.auth.getUser();
-      if (u.user) {
-        supabase.from("history").insert({ user_id: u.user.id, query, latitude: r.lat, longitude: r.lng });
-      }
+      void recordSearch(supabase, { query: r.formatted ?? query, lat: r.lat, lng: r.lng });
     } finally {
       setLoading(false);
     }
@@ -236,7 +255,7 @@ function HomePage() {
         </div>
       )}
 
-      {splashOut && geoConsent === "pending" && (
+      {splashOut && geoConsent === "pending" && !fromUrl && (
         <div className="fixed inset-0 z-[90] bg-background/85 backdrop-blur-sm grid place-items-center px-6 animate-in fade-in">
           <div className="w-full max-w-sm rounded-2xl border border-gold/30 bg-card shadow-altar p-6 animate-in zoom-in-95">
             <div className="mx-auto h-14 w-14 rounded-full grid place-items-center bg-gold/10 border border-gold/40 text-gold mb-4">
@@ -252,7 +271,7 @@ function HomePage() {
               <li>• Você pode revogar a permissão a qualquer momento.</li>
             </ul>
             <div className="flex flex-col gap-2 mt-6">
-              <Button onClick={locate} className="h-11 bg-[oklch(0.45_0.2_25)] hover:bg-[oklch(0.5_0.22_25)] text-white border border-gold/30">
+              <Button onClick={locate} className="h-11 bg-primary hover:bg-primary/90 text-primary-foreground">
                 <MapPin className="h-4 w-4 mr-2" /> Permitir localização
               </Button>
               <Button onClick={skipGeo} variant="ghost" className="h-10 text-muted-foreground hover:text-foreground">
@@ -330,14 +349,14 @@ function HomePage() {
               <button
                 key={o.value}
                 onClick={() => setRadius(o.value)}
-                className={`text-xs px-3 py-1.5 rounded-full border transition ${radius === o.value ? "bg-blood text-foreground border-blood" : "border-border text-muted-foreground"}`}
+                className={`text-xs px-3 py-1.5 rounded-full border transition ${radius === o.value ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
               >
                 {o.label}
               </button>
             ))}
           </div>
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <input type="checkbox" checked={onlyIsolated} onChange={(e) => setOnlyIsolated(e.target.checked)} className="accent-[oklch(0.74_0.12_82)]" />
+            <input type="checkbox" checked={onlyIsolated} onChange={(e) => setOnlyIsolated(e.target.checked)} className="accent-[var(--primary)]" />
             Apenas locais com pouca movimentação
           </label>
         </div>
@@ -354,7 +373,7 @@ function HomePage() {
         <Button
           onClick={() => search()}
           disabled={loading || !center}
-          className="w-full mb-3 h-14 text-base font-semibold tracking-wide uppercase bg-[oklch(0.45_0.2_25)] hover:bg-[oklch(0.5_0.22_25)] text-white border border-gold/30 shadow-altar"
+          className="w-full mb-3 h-14 text-base font-semibold tracking-wide uppercase bg-primary hover:bg-primary/90 text-primary-foreground shadow-altar"
         >
           <MapPin className="h-5 w-5 mr-2" /> Procurar Encruza
         </Button>
@@ -372,7 +391,7 @@ function HomePage() {
                 onClick={() => setSelected(c)}
                 className="w-full text-left rounded-xl border border-border bg-card hover:border-gold/40 hover:bg-card/80 transition p-3 flex items-center gap-3"
               >
-                <div className={`h-10 w-10 grid place-items-center rounded-full border ${c.type === "cruz" ? "border-gold/50 bg-gold/10 text-gold" : c.type === "t" ? "border-blood bg-blood/20 text-foreground" : "border-gold/30 bg-secondary text-gold"}`}>
+                <div className={`h-10 w-10 grid place-items-center rounded-full border ${c.type === "cruz" ? "border-gold/50 bg-gold/10 text-gold" : c.type === "t" ? "border-destructive/60 bg-destructive/10 text-destructive" : "border-warning/60 bg-warning/10 text-warning"}`}>
                   <CrossIcon type={c.type} />
                 </div>
                 <div className="flex-1 min-w-0">
