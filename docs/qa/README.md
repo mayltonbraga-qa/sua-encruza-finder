@@ -9,8 +9,10 @@ Os relatórios ficam versionados junto com o código, para que cada defeito poss
 | Data | Escopo | Veredito |
 |------|--------|----------|
 | 08/12/2026 | Busca em Mogi Guaçu, SP; cadastro/login; comentário/avaliação; Favoritar e Compartilhar; mobile (~500 px) | **Não liberar sem corrigir o QA-01** (endereço inconsistente) |
+| 08/12/2026 | Reteste v0.9.0: QA-01 a QA-09; teste de mapa e Google Maps; busca pelos 3 endereços | **Não liberar** — QA-04 continua; novos N1, N2 e N3 (médios) |
 
 - Relatório completo: [relatorio-2026-12-08.md](./relatorio-2026-12-08.md)
+- Reteste completo: [relatorio-reteste-2026-12-08.md](./relatorio-reteste-2026-12-08.md)
 
 ## Defeitos (resumo)
 
@@ -27,6 +29,29 @@ Os relatórios ficam versionados junto com o código, para que cada defeito poss
 | QA-09 | Baixa | Carregamento inicial longo; abre por padrão na Praça da Sé, não na localização do usuário |
 
 Cada defeito tem o detalhamento completo (passos para reproduzir e comportamento esperado) no relatório e deve virar uma Issue neste repositório — ver [issues-2026-12-08.md](./issues-2026-12-08.md) para os textos prontos.
+
+## Reteste v0.9.0 — 08/12/2026
+
+| ID | Severidade | Status |
+|----|-----------|--------|
+| QA-01 | Alta | Parcialmente corrigido |
+| QA-02 | Alta/Média | Corrigido |
+| QA-03 | Média | Parcialmente corrigido |
+| QA-04 | Média | Continua |
+| QA-05 | Média | Corrigido |
+| QA-06 | Baixa | Corrigido |
+| QA-07 | Baixa | Corrigido (com ressalva — ver N1) |
+| QA-08 | Baixa | Parcialmente corrigido |
+| QA-09 | Baixa | Parcialmente corrigido |
+| N1 | Média | Novo — filtro por tipo não filtra a lista |
+| N2 | Média | Novo — busca por endereço nem sempre atualiza a lista na hora |
+| N3 | Média | Novo — mapa fica rotacionado/inclinado e em branco após buscar um endereço |
+| N4 | Baixa | Novo — bairro nem sempre resolve ("Região não identificada") |
+| N5 | Baixa | Novo — aba Favoritos sem indicador de carregamento |
+| N6 | Baixa | Novo — Perfil exibe "Bem-vindo / Entrar ou cadastrar" com sessão válida |
+| N7 | Baixa | Novo — itens "via sem nome" e "Cruzamento sem nome" na lista |
+
+Textos prontos para as Issues dos novos defeitos: [issues-reteste-2026-12-08.md](./issues-reteste-2026-12-08.md).
 
 ## Como testar de novo (reteste)
 
