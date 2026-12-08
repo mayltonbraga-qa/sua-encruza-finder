@@ -7,3 +7,6 @@
 - [x] Review and import the v0.7.0 archive while preserving generated files and review privacy.
 - [x] Verify all eight imported test scripts, real search, pagination and mobile/desktop detail views; Google imagery is blocked on localhost and the profile session could not be confirmed there.
 - [x] Prepare the verified update for GitHub synchronization.
+- [x] Import the v0.9.0 package, preserving extra files, generated schema and existing security protections.
+- [x] Run all eleven test scripts; verify the no-location state, real 200-point search feedback, and mobile/desktop recovery screens. The email delivery and valid recovery-link flow remain unverified.
+- [x] Save the v0.9.0 update for GitHub synchronization.

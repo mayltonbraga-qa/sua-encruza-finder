@@ -1,13 +1,13 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v0.7.0** (2026-12-08). Versões 0.x são de pré-lançamento.
+**Versão atual: v0.9.0** (2026-12-08). Versões 0.x são de pré-lançamento.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v0.7.0)
+## Totais desde o começo (v0.1.0 → v0.9.0)
 
-- **40 alterações**: 18 defeitos corrigidos, 12 funcionalidades novas, 10 melhorias.
-- 8 pendências conhecidas (abaixo).
+- **49 alterações**: 24 defeitos corrigidos, 13 funcionalidades novas, 12 melhorias.
+- 5 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
 |---|---|---|---|---|---|
@@ -19,7 +19,28 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 0.5.1 | 2026-12-07 | 2 | 0 | 2 | 4 |
 | 0.6.0 | 2026-12-08 | 1 | 3 | 0 | 4 |
 | 0.7.0 | 2026-12-08 | 5 | 0 | 1 | 6 |
-| **Total** | | **18** | **12** | **10** | **40** |
+| 0.7.1 | 2026-12-08 | 1 | 0 | 1 | 2 |
+| 0.8.0 | 2026-12-08 | 3 | 0 | 1 | 4 |
+| 0.9.0 | 2026-12-08 | 2 | 1 | 0 | 3 |
+| **Total** | | **24** | **13** | **12** | **49** |
+
+## v0.9.0 — 2026-12-08 — Senha, e-mail cortado e abertura (QA-08, QA-09)
+
+- [Novo] Recuperação de senha: "Esqueci minha senha" envia um link por e-mail e leva a uma tela para criar a nova senha, com aviso claro quando o link expirou
+- [Defeito] QA-08: e-mail ou nome longo ficava cortado no Perfil; agora quebra a linha
+- [Defeito] QA-09: a tela de abertura durava 1,4 s fixos; agora termina quando o mapa está pronto (no mínimo 0,6 s, no máximo 2,5 s)
+
+## v0.8.0 — 2026-12-08 — QA rodada 2 (QA-03, QA-06, QA-07)
+
+- [Defeito] QA-03: depois de cadastrar, o app ia ao Perfil como se estivesse tudo certo; agora fica na tela, avisa que é preciso confirmar o e-mail e oferece reenviar
+- [Melhoria] QA-03: mensagens de login em português (e-mail ou senha incorretos, e-mail não confirmado, muitas tentativas) e aviso quando o e-mail já tem cadastro
+- [Defeito] QA-06: o botão PROCURAR ENCRUZA não dava sinal de vida; agora mostra "Procurando…", avisa quantas encontrou e leva até a lista
+- [Defeito] QA-07: os botões do mapa eram só ícones; agora têm texto (Localizar, Filtros), número de filtros ativos e descrição para leitores de tela
+
+## v0.7.1 — 2026-12-08 — Mapa não assume mais São Paulo
+
+- [Defeito] QA-09 (parte): sem GPS (permissão negada, "agora não", falha, sem HTTPS) o mapa abria em São Paulo e já procurava encruzilhadas lá; agora usa a última posição do aparelho ou pergunta a cidade
+- [Melhoria] A última posição (GPS ou endereço buscado) fica guardada só no aparelho, sem ir ao servidor
 
 ## v0.7.0 — 2026-12-08 — QA rodada 1 (QA-01, QA-02, QA-04, QA-05)
 
@@ -88,11 +109,8 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 
 ## Pendências conhecidas
 
-- QA-03 (média): após o cadastro, avisar que é preciso confirmar o e-mail antes de entrar
-- QA-06 (baixa): botão PROCURAR ENCRUZA sem feedback visível
-- QA-07 (baixa): botões de filtro só com ícone, sem rótulo
-- QA-08 (baixa): e-mail truncado no Perfil (o selo "Edit with Lovable" depende do plano do Lovable, não do código)
-- QA-09 (baixa): tela de abertura longa e mapa abrindo em São Paulo sem GPS
+- Selo "Edit with Lovable" cobrindo a tela no celular: some nas configurações do projeto no Lovable (depende do plano), não é código
+- Testar de ponta a ponta o e-mail de redefinição de senha no app publicado (depende do envio de e-mails e das URLs permitidas do login no projeto)
 - Excluir a própria conta dentro do app (exigência da Play Store)
 - Definir o e-mail de contato e revisar a política de privacidade (rascunho)
 - Limite do Overpass público: com muitos usuários, precisa de cache próprio ou dados próprios

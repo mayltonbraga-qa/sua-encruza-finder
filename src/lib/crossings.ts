@@ -79,3 +79,15 @@ export function crossingTitle(c: Pick<Crossing, "streets">): string {
   if (names.length === 2) return `${names[0]} × ${names[1]}`;
   return `${names[0]} × ${names[1]} +${names.length - 2}`;
 }
+
+/** "500 m", "1 km", "2,5 km" (Brazilian decimal comma, no trailing zeros). */
+export function formatRadius(radiusMeters: number): string {
+  if (radiusMeters < 1000) return `${Math.round(radiusMeters)} m`;
+  return `${String(Math.round(radiusMeters / 100) / 10).replace(".", ",")} km`;
+}
+
+/** Feedback after a search: "12 encruzilhadas encontradas em até 1 km". */
+export function formatFound(count: number, radiusMeters: number): string {
+  const noun = count === 1 ? "encruzilhada encontrada" : "encruzilhadas encontradas";
+  return `${count} ${noun} em até ${formatRadius(radiusMeters)}`;
+}

@@ -9,12 +9,12 @@ const UPDATED = "dezembro de 2026";
 export const Route = createFileRoute("/privacidade")({
   head: () => ({
     meta: [
-      { title: "Política de privacidade — Sua Encruza" },
-      { name: "description", content: "Como o Sua Encruza trata sua localização, sua conta e seus dados." },
       { property: "og:title", content: "Política de privacidade — Sua Encruza" },
       { property: "og:description", content: "Como o Sua Encruza trata sua localização, sua conta e seus dados." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { title: "Política de privacidade — Sua Encruza" },
+      { name: "description", content: "Como o Sua Encruza trata sua localização, sua conta e seus dados." },
     ],
   }),
   component: PrivacyPage,
@@ -48,6 +48,10 @@ function PrivacyPage() {
             servidor recebe essa posição para fazer a busca, mas <strong>não a guarda</strong>. Guardamos apenas uma
             área aproximada (arredondada em cerca de 275 m) com as encruzilhadas encontradas, por até 30 dias, sem
             ligação com você, para acelerar buscas de outras pessoas na mesma região.
+          </p>
+          <p>
+            A última posição usada (do GPS ou de um endereço buscado) fica salva <strong>apenas no seu aparelho</strong>,
+            para abrir o mapa no lugar certo quando o GPS não estiver disponível. Ela não é enviada a nós.
           </p>
           <p>Você pode revogar a permissão nas configurações do aparelho a qualquer momento.</p>
         </Section>

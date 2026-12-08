@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/AppShell";
 import { CrossingMap } from "@/components/CrossingMap";
@@ -9,22 +9,24 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findCrossings } from "@/lib/crossings.functions";
 import { fetchCrossings } from "@/lib/overpass";
-import { formatDistance, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
+import { formatDistance, formatFound, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
 import { geocode } from "@/lib/geocode.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { recordSearch } from "@/lib/history";
+import { loadCenter, saveCenter } from "@/lib/last-center";
+import { SPLASH_MAX_MS, SPLASH_MIN_MS, splashDone } from "@/lib/splash";
 import { Search, Locate, Loader2, SlidersHorizontal, MapPin } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Sua Encruza — Encontre encruzilhadas perto de você" },
       { name: "description", content: "Localize encruzilhadas em cruz, em T e cruzamentos múltiplos próximos. Mapa, distância e Street View." },
       { property: "og:title", content: "Sua Encruza" },
       { property: "og:description", content: "Encontre o caminho certo para sua caminhada espiritual." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
     ],
   }),
   // Lets the profile screen reopen a past search: /?lat=..&lng=..&q=..
@@ -37,8 +39,8 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-const DEFAULT_CENTER = { lat: -23.5505, lng: -46.6333 };
 
+const DEFAULT_RADIUS = 1000;
 const RADIUS_OPTIONS = [
   { label: "500 m", value: 500 },
   { label: "1 km", value: 1000 },
@@ -52,38 +54,50 @@ const TYPE_OPTIONS: { label: string; value: CrossingType }[] = [
 ];
 
 function HomePage() {
-  const [splashOut, setSplashOut] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setSplashOut(true), 1400); return () => clearTimeout(t); }, []);
+  const [minElapsed, setMinElapsed] = useState(false);
+  const [maxElapsed, setMaxElapsed] = useState(false);
+  useEffect(() => {
+    const a = setTimeout(() => setMinElapsed(true), SPLASH_MIN_MS);
+    const b = setTimeout(() => setMaxElapsed(true), SPLASH_MAX_MS);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, []);
 
   const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [crossings, setCrossings] = useState<Crossing[]>([]);
   const [loading, setLoading] = useState(false);
-  const [radius, setRadius] = useState<number>(1000);
+  const [radius, setRadius] = useState<number>(DEFAULT_RADIUS);
   const [activeTypes, setActiveTypes] = useState<Set<CrossingType>>(new Set(["cruz", "t", "multipla"]));
   const [onlyIsolated, setOnlyIsolated] = useState(false);
   const [selected, setSelected] = useState<Crossing | null>(null);
   const [query, setQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [geoConsent, setGeoConsent] = useState<"pending" | "granted" | "denied">(() => {
-    if (typeof window === "undefined") return "pending";
-    const v = window.localStorage.getItem("se.geoConsent");
-    return v === "granted" || v === "denied" ? v : "pending";
-  });
+  const [geoConsent, setGeoConsent] = useState<"pending" | "granted" | "denied">("pending");
+  const [consentLoaded, setConsentLoaded] = useState(false);
+  useEffect(() => {
+    try {
+      const v = window.localStorage.getItem("se.geoConsent");
+      setGeoConsent(v === "granted" || v === "denied" ? v : "pending");
+    } catch { /* Storage can be unavailable in private browsing. */ }
+    setConsentLoaded(true);
+  }, []);
+  // The opening screen ends when the map is ready (0.6 s at least, 2.5 s at most), not after a fixed 1.4 s.
+  const splashOut = splashDone({ minElapsed, maxElapsed, hasCenter: center !== null, geoConsent });
   const geo = useServerFn(geocode);
   const find = useServerFn(findCrossings);
 
   const [locating, setLocating] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
 
   const locate = useCallback(() => {
     if (typeof window === "undefined") return;
     if (!("geolocation" in navigator)) {
       toast.error("Geolocalização indisponível neste navegador");
-      setCenter({ lat: -23.5505, lng: -46.6333 });
+      setCenter((c) => c ?? loadCenter(window.localStorage));
       return;
     }
     if (!window.isSecureContext) {
       toast.error("Acesso à localização exige HTTPS");
-      setCenter({ lat: -23.5505, lng: -46.6333 });
+      setCenter((c) => c ?? loadCenter(window.localStorage));
       return;
     }
 
@@ -104,6 +118,7 @@ function HomePage() {
     const onSuccess = (p: GeolocationPosition, attemptIdx: number) => {
       setLocating(false);
       setCenter({ lat: p.coords.latitude, lng: p.coords.longitude });
+      saveCenter(window.localStorage, { lat: p.coords.latitude, lng: p.coords.longitude });
       window.localStorage.setItem("se.geoConsent", "granted");
       setGeoConsent("granted");
       const acc = Math.round(p.coords.accuracy);
@@ -130,7 +145,7 @@ function HomePage() {
             });
             window.localStorage.setItem("se.geoConsent", "denied");
             setGeoConsent("denied");
-            setCenter((c) => c ?? { lat: -23.5505, lng: -46.6333 });
+            setCenter((c) => c ?? loadCenter(window.localStorage));
             return;
           }
           if (i + 1 < attempts.length) {
@@ -144,7 +159,7 @@ function HomePage() {
             id: toastId,
             description: "Digite um endereço ou bairro na busca, ou toque no alvo para tentar de novo.",
           });
-          setCenter((c) => c ?? DEFAULT_CENTER);
+          setCenter((c) => c ?? loadCenter(window.localStorage));
         },
         opts,
       );
@@ -157,7 +172,7 @@ function HomePage() {
   const skipGeo = useCallback(() => {
     window.localStorage.setItem("se.geoConsent", "denied");
     setGeoConsent("denied");
-    setCenter({ lat: -23.5505, lng: -46.6333 });
+    setCenter((c) => c ?? loadCenter(window.localStorage));
   }, []);
 
   // Runs once (and when the URL asks for another place). It must NOT depend on
@@ -171,12 +186,13 @@ function HomePage() {
       if (urlSearch.q) setQuery(urlSearch.q);
       return;
     }
+    if (!consentLoaded) return;
     if (geoConsent === "granted") locate();
-    else if (geoConsent === "denied") setCenter((c) => c ?? DEFAULT_CENTER);
+    else if (geoConsent === "denied") setCenter((c) => c ?? loadCenter(window.localStorage));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlSearch.lat, urlSearch.lng]);
+  }, [urlSearch.lat, urlSearch.lng, consentLoaded]);
 
-  const search = useCallback(async (c?: { lat: number; lng: number } | null) => {
+  const search = useCallback(async (c?: { lat: number; lng: number } | null, announce = false) => {
     const point = c ?? center;
     if (!point) return;
     setLoading(true);
@@ -199,7 +215,13 @@ function HomePage() {
         }
       }
       setCrossings(data);
-      if (data.length === 0) toast.message("Nenhuma encruzilhada encontrada neste raio.");
+      if (data.length === 0) {
+        toast.message("Nenhuma encruzilhada encontrada neste raio.");
+      } else if (announce) {
+        // The button was pressed: confirm it worked and bring the results into view.
+        toast.success(formatFound(data.length, radius));
+        requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      }
     } catch (e) {
       const reason = e instanceof Error ? e.message : "";
       toast.error("Erro ao consultar o mapa. Tente novamente em instantes.", {
@@ -220,6 +242,7 @@ function HomePage() {
       const r = await geo({ data: { q: query } });
       if (r.lat == null || r.lng == null) { toast.error("Endereço não encontrado"); return; }
       setCenter({ lat: r.lat, lng: r.lng });
+      saveCenter(window.localStorage, { lat: r.lat, lng: r.lng });
       void recordSearch(supabase, { query: r.formatted ?? query, lat: r.lat, lng: r.lng });
     } finally {
       setLoading(false);
@@ -230,6 +253,10 @@ function HomePage() {
     () => crossings.filter((c) => activeTypes.has(c.type) && (!onlyIsolated || c.isolated)),
     [crossings, activeTypes, onlyIsolated],
   );
+
+  // How many filters differ from the defaults (shown on the Filtros button).
+  const activeFilters =
+    (activeTypes.size < TYPE_OPTIONS.length ? 1 : 0) + (onlyIsolated ? 1 : 0) + (radius !== DEFAULT_RADIUS ? 1 : 0);
 
   // The list shows 50 at a time (the counter above counts all of them).
   const [shown, setShown] = useState(50);
@@ -273,6 +300,7 @@ function HomePage() {
             <ul className="text-xs text-muted-foreground mt-4 space-y-1.5">
               <li>• Usada para centralizar o mapa e procurar encruzilhadas perto de você.</li>
               <li>• Não guardamos sua posição exata: para acelerar as buscas, mantemos só uma área aproximada (~300 m), sem ligação com você.</li>
+              <li>• A última posição usada fica salva só no seu aparelho, para abrir o mapa no lugar certo.</li>
               <li>• O mapa e o Street View são do Google, que recebe o endereço de IP do seu aparelho.</li>
               <li>• Você pode revogar a permissão a qualquer momento.</li>
             </ul>
@@ -300,6 +328,33 @@ function HomePage() {
           onSelect={(c) => setSelected(c)}
         />
 
+        {/* No position yet: ask, never assume a city */}
+        {!center && (
+          <div className="absolute inset-0 z-10 grid place-items-center bg-background px-8 text-center">
+            <div className="max-w-xs pt-16">
+              {locating ? (
+                <>
+                  <Loader2 className="h-8 w-8 mx-auto animate-spin text-gold" />
+                  <p className="mt-3 text-sm text-muted-foreground">Localizando você…</p>
+                </>
+              ) : (
+                <>
+                  <div className="mx-auto h-14 w-14 rounded-full grid place-items-center bg-gold/10 border border-gold/40 text-gold">
+                    <MapPin className="h-7 w-7" />
+                  </div>
+                  <h2 className="font-display text-xl text-gold mt-4">Onde você está?</h2>
+                  <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+                    Digite sua cidade ou bairro na busca acima, ou use a localização do aparelho.
+                  </p>
+                  <Button onClick={locate} className="mt-4 bg-primary text-primary-foreground hover:bg-primary/90">
+                    <Locate className="h-4 w-4 mr-2" /> Usar minha localização
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Top search bar */}
         <div className="absolute top-0 inset-x-0 z-20 px-3 pt-[max(env(safe-area-inset-top),0.75rem)]">
           <div className="flex items-center gap-2 rounded-2xl bg-card/95 backdrop-blur-md border border-border shadow-soft px-2 py-1.5">
@@ -309,21 +364,41 @@ function HomePage() {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") onSearchAddress(); }}
               placeholder="Buscar endereço ou bairro…"
+              aria-label="Buscar endereço ou bairro"
               className="h-9 border-0 bg-transparent shadow-none focus-visible:ring-0 px-1 text-sm"
             />
-            <Button size="icon" variant="ghost" onClick={onSearchAddress} className="h-9 w-9 text-gold hover:bg-gold/10">
+            <Button size="icon" variant="ghost" onClick={onSearchAddress} aria-label="Buscar" title="Buscar" className="h-9 w-9 text-gold hover:bg-gold/10">
               <Search className="h-4 w-4" />
             </Button>
           </div>
         </div>
 
         {/* Right side controls */}
-        <div className="absolute right-3 bottom-4 z-20 flex flex-col gap-2">
-          <Button size="icon" onClick={locate} disabled={locating} className="h-11 w-11 rounded-full bg-card border border-gold/30 text-gold hover:bg-card/80 shadow-altar disabled:opacity-70">
+        <div className="absolute right-3 bottom-4 z-20 flex flex-col items-end gap-2">
+          <Button
+            onClick={locate}
+            disabled={locating}
+            aria-label="Usar minha localização"
+            title="Usar minha localização"
+            className="h-11 rounded-full px-4 gap-2 bg-card border border-gold/30 text-gold hover:bg-card/80 shadow-altar disabled:opacity-70"
+          >
             {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Locate className="h-4 w-4" />}
+            <span className="text-xs font-medium">{locating ? "Localizando…" : "Localizar"}</span>
           </Button>
-          <Button size="icon" onClick={() => setFiltersOpen((v) => !v)} className="h-11 w-11 rounded-full bg-card border border-border text-foreground hover:bg-card/80 shadow-soft">
+          <Button
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-label="Filtros"
+            aria-expanded={filtersOpen}
+            title="Filtros"
+            className="h-11 rounded-full px-4 gap-2 bg-card border border-border text-foreground hover:bg-card/80 shadow-soft"
+          >
             <SlidersHorizontal className="h-4 w-4" />
+            <span className="text-xs font-medium">Filtros</span>
+            {activeFilters > 0 && (
+              <span className="grid place-items-center h-5 min-w-5 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold">
+                {activeFilters}
+              </span>
+            )}
           </Button>
         </div>
 
@@ -380,20 +455,26 @@ function HomePage() {
         <div className="divider-gold my-3" />
 
         <Button
-          onClick={() => search()}
+          onClick={() => search(undefined, true)}
           disabled={loading || !center}
           className="w-full mb-3 h-14 text-base font-semibold tracking-wide uppercase bg-primary hover:bg-primary/90 text-primary-foreground shadow-altar"
         >
-          <MapPin className="h-5 w-5 mr-2" /> Procurar Encruza
+          {loading ? (
+            <><Loader2 className="h-5 w-5 mr-2 animate-spin" /> Procurando…</>
+          ) : (
+            <><MapPin className="h-5 w-5 mr-2" /> Procurar Encruza</>
+          )}
         </Button>
 
         {visible.length === 0 && !loading && (
           <p className="text-sm text-muted-foreground py-8 text-center">
-            Ajuste os filtros ou amplie o raio para encontrar mais encruzilhadas.
+            {center
+              ? "Ajuste os filtros ou amplie o raio para encontrar mais encruzilhadas."
+              : "Informe sua localização para ver as encruzilhadas perto de você."}
           </p>
         )}
 
-        <ul className="flex flex-col gap-2">
+        <ul ref={listRef} className="flex flex-col gap-2 scroll-mt-4">
           {visible.slice(0, shown).map((c) => (
             <li key={c.id}>
               <button

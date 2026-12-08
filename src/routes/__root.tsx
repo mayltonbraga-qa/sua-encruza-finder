@@ -4,15 +4,18 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useNavigate,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, lazy, type ReactNode } from "react";
+import { useEffect, useRef, lazy, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { initPwa } from "@/lib/pwa";
+import { startedAsRecovery } from "@/lib/recovery";
+import { supabase } from "@/integrations/supabase/client";
 import { APP_VERSION } from "@/lib/version";
 
 function NotFoundComponent() {
@@ -107,6 +110,22 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => { initPwa(); }, []);
+
+  // The "esqueci minha senha" e-mail link may open on any page: always end up on the new-password screen.
+  const navigate = useNavigate();
+  const recoveryHandled = useRef(false);
+  useEffect(() => {
+    const goToReset = () => {
+      if (recoveryHandled.current) return;
+      recoveryHandled.current = true;
+      navigate({ to: "/redefinir-senha", replace: true });
+    };
+    if (startedAsRecovery) goToReset();
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") goToReset();
+    });
+    return () => data.subscription.unsubscribe();
+  }, [navigate]);
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />

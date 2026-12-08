@@ -13,12 +13,12 @@ interface HistoryRow { id: string; query: string | null; latitude: number | null
 export const Route = createFileRoute("/perfil")({
   head: () => ({
     meta: [
-      { title: "Perfil — Sua Encruza" },
-      { name: "description", content: "Seu perfil, histórico e configurações no Sua Encruza." },
       { property: "og:title", content: "Perfil — Sua Encruza" },
       { property: "og:description", content: "Seu perfil, histórico e configurações no Sua Encruza." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { title: "Perfil — Sua Encruza" },
+      { name: "description", content: "Seu perfil, histórico e configurações no Sua Encruza." },
     ],
   }),
   component: ProfilePage,
@@ -105,8 +105,8 @@ function ProfilePage() {
                 {(user.name ?? user.email ?? "?").slice(0, 1).toUpperCase()}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="font-display text-lg truncate">{user.name ?? "Caminhante"}</div>
-                <div className="text-xs text-muted-foreground truncate">{user.email}</div>
+                <div className="font-display text-lg break-words">{user.name ?? "Caminhante"}</div>
+                <div className="text-xs text-muted-foreground break-all">{user.email}</div>
               </div>
               <Button variant="outline" size="sm" onClick={signOut} className="border-border">
                 <LogOut className="h-3.5 w-3.5 mr-1.5" /> Sair
