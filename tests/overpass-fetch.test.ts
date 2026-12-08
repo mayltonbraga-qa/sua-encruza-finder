@@ -15,7 +15,8 @@ const good = {
   ],
 };
 const realFetch = globalThis.fetch;
-const res = (status: number, body?: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response;
+const res = (status: number, body?: unknown) =>
+  ({ ok: status >= 200 && status < 300, status, text: async () => (typeof body === "string" ? body : JSON.stringify(body)) }) as Response;
 
 (async () => {
   // 1) first server blocks us (429), second answers: we must move on and succeed
@@ -35,7 +36,7 @@ const res = (status: number, body?: unknown) => ({ ok: status >= 200 && status <
     let msg = "";
     try { await fetchCrossings(O, 500); } catch (e) { msg = (e as Error).message; }
     check("error lists every endpoint and reason",
-      [msg.includes("overpass-api.de: HTTP 429"), msg.includes("overpass.private.coffee: HTTP 406"), msg.includes("overpass.kumi.systems: HTTP 429")],
+      [msg.includes("overpass-api.de: HTTP 429"), msg.includes("overpass.private.coffee: HTTP 406"), msg.includes("maps.mail.ru: HTTP 429")],
       [true, true, true]);
   }
   // 3) partial answer (200 + runtime remark) is treated as a failure, not as "no crossings"
@@ -51,6 +52,25 @@ const res = (status: number, body?: unknown) => ({ ok: status >= 200 && status <
     let msg = "";
     try { await fetchCrossings(O, 500); } catch (e) { msg = (e as Error).message; }
     check("network errors are reported", msg.includes("fetch failed"), true);
+  }
+  // 5) XML error page with HTTP 200 (what the screenshot showed): readable reason + next server is tried
+  {
+    const xml = '<?xml version="1.0" encoding="UTF-8"?><osm><remark> runtime error: Query timed out in "query" at line 3 after 26 seconds. </remark></osm>';
+    let n = 0;
+    globalThis.fetch = (async () => (++n === 1 ? res(200, xml) : res(200, good))) as typeof fetch;
+    const r = await fetchCrossings(O, 500);
+    check("XML error page does not break: next endpoint answers", [n, r.length], [2, 1]);
+    globalThis.fetch = (async () => res(200, xml)) as typeof fetch;
+    let msg = "";
+    try { await fetchCrossings(O, 500); } catch (e) { msg = (e as Error).message; }
+    check("XML error is explained, not a JSON parse error", [msg.includes("runtime error: Query timed out"), msg.includes("Unexpected token")], [true, false]);
+  }
+  // 6) the three endpoints are distinct services
+  {
+    const urls: string[] = [];
+    globalThis.fetch = (async (u: string) => { urls.push(u); return res(500); }) as typeof fetch;
+    try { await fetchCrossings(O, 500); } catch {}
+    check("3 distinct hosts, no kumi duplicate", [new Set(urls.map((u) => new URL(u).hostname)).size, urls.some((u) => u.includes("kumi"))], [3, false]);
   }
   globalThis.fetch = realFetch;
   console.log(fails ? `${fails} FAILED` : "ALL PASSED");

@@ -189,14 +189,19 @@ function HomePage() {
       } else {
         // 2) fallback: ask Overpass directly from the device (works even if the server is blocked)
         console.warn("[crossings] servidor falhou, consultando direto:", r.reason);
-        data = await fetchCrossings(point, radius);
+        try {
+          data = await fetchCrossings(point, radius);
+        } catch (e2) {
+          const direct = e2 instanceof Error ? e2.message : "falhou";
+          throw new Error(`Servidor: ${r.reason} || Direto: ${direct}`);
+        }
       }
       setCrossings(data);
       if (data.length === 0) toast.message("Nenhuma encruzilhada encontrada neste raio.");
     } catch (e) {
       const reason = e instanceof Error ? e.message : "";
       toast.error("Erro ao consultar o mapa. Tente novamente em instantes.", {
-        description: reason ? reason.slice(0, 180) : undefined,
+        description: reason ? reason.slice(0, 450) : undefined,
       });
     } finally {
       setLoading(false);

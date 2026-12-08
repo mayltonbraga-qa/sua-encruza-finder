@@ -3,10 +3,12 @@ import { classifyDegree, haversine, type Crossing, type Traffic } from "./crossi
 // Pure TypeScript, no DOM or React: this file can be reused as-is in the
 // React Native (Expo) version of the app.
 
+// Public, worldwide instances. (overpass.kumi.systems is now overpass.private.coffee: same service.)
+// The main one allows only ~2 queries/minute per IP, so the others matter.
 const ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ];
 const ENDPOINT_TIMEOUT_MS = 20000;
 
@@ -125,7 +127,14 @@ way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential|livin
   ["access"!="private"]
   ["service"!~"^(driveway|parking_aisle|drive-through|emergency_access)$"]
   (around:${r},${center.lat},${center.lng});
-out geom;`;
+out geom qt;`;
+}
+
+/** Overpass sometimes answers with an XML/HTML error page instead of JSON. */
+export function describeXmlError(text: string): string {
+  const remark = text.match(/<remark>([\s\S]*?)<\/remark>/i)?.[1];
+  const snippet = (remark ?? text.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 110);
+  return `servidor devolveu erro (${snippet || "página de erro"})`;
 }
 
 export async function fetchCrossings(
@@ -158,7 +167,9 @@ export async function fetchCrossings(
         signal: ctrl.signal,
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = (await res.json()) as OsmResponse & { remark?: string };
+      const text = await res.text();
+      if (text.trimStart().startsWith("<")) throw new Error(describeXmlError(text));
+      const json = JSON.parse(text) as OsmResponse & { remark?: string };
       // Overpass answers 200 with a partial result when it runs out of time/memory.
       if (json.remark && /runtime error|timed out|out of memory/i.test(json.remark)) {
         throw new Error("resposta incompleta");
