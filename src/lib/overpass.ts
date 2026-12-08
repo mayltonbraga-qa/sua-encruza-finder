@@ -130,6 +130,24 @@ way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential|livin
 out geom qt;`;
 }
 
+/** Two "crossings" of the same streets a few meters apart are one crossing mapped twice. */
+export const DUPLICATE_DISTANCE_M = 12;
+export function dedupeNearby(sorted: Crossing[], withinM = DUPLICATE_DISTANCE_M): Crossing[] {
+  const byNames = new Map<string, Crossing[]>();
+  const kept: Crossing[] = [];
+  for (const c of sorted) {
+    const key = [...c.streets].sort().join("|");
+    if (key) {
+      const same = byNames.get(key);
+      if (same?.some((k) => haversine(k, c) <= withinM)) continue;
+      if (same) same.push(c);
+      else byNames.set(key, [c]);
+    }
+    kept.push(c);
+  }
+  return kept;
+}
+
 /** Overpass sometimes answers with an XML/HTML error page instead of JSON. */
 export function describeXmlError(text: string): string {
   const remark = text.match(/<remark>([\s\S]*?)<\/remark>/i)?.[1];
@@ -409,5 +427,5 @@ export function detectCrossings(
   }
 
   crossings.sort((a, b) => (a.distanceMeters ?? 0) - (b.distanceMeters ?? 0));
-  return crossings.slice(0, limit);
+  return dedupeNearby(crossings).slice(0, limit);
 }

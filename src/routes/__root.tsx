@@ -12,6 +12,8 @@ import { useEffect, lazy, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
+import { initPwa } from "@/lib/pwa";
+import { APP_VERSION } from "@/lib/version";
 
 function NotFoundComponent() {
   return (
@@ -64,16 +66,23 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Sua Encruza — Encontre o caminho certo" },
       { name: "description", content: "Encontre encruzilhadas em cruz, em T e cruzamentos próximos a você para sua caminhada espiritual." },
       { name: "author", content: "Sua Encruza" },
+      { name: "app-version", content: APP_VERSION },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Sua Encruza" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { property: "og:title", content: "Sua Encruza — Encontre o caminho certo" },
       { property: "og:description", content: "Encontre encruzilhadas em cruz, em T e cruzamentos próximos a você para sua caminhada espiritual." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "Sua Encruza — Encontre o caminho certo" },
       { name: "twitter:description", content: "Encontre encruzilhadas em cruz, em T e cruzamentos próximos a você para sua caminhada espiritual." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/12648dbe-74b6-4e2d-8c04-e33cfc55810c/id-preview-b5351413--11642e56-699b-4fea-9edf-ed77ee3c2b39.lovable.app-1782646849806.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/12648dbe-74b6-4e2d-8c04-e33cfc55810c/id-preview-b5351413--11642e56-699b-4fea-9edf-ed77ee3c2b39.lovable.app-1782646849806.png" },
     ],
     links: [
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", type: "image/png", sizes: "48x48", href: "/icons/favicon-48.png" },
+      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/icon-192.png" },
+      { rel: "apple-touch-icon", sizes: "180x180", href: "/icons/apple-touch-icon.png" },
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "" },
@@ -88,7 +97,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" className="dark">
+    <html lang="pt-BR" data-app-version={APP_VERSION}>
       <head><HeadContent /></head>
       <body>{children}<Scripts /></body>
     </html>
@@ -97,10 +106,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => { initPwa(); }, []);
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
-      <Toaster theme="dark" position="top-center" />
+      <Toaster theme="system" position="top-center" />
     </QueryClientProvider>
   );
 }

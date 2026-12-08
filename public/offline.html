@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FAF9F7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#161615" media="(prefers-color-scheme: dark)">
+  <title>Sem conexão — Sua Encruza</title>
+  <style>
+    :root { --bg:#FAF9F7; --text:#1C1917; --muted:#57534E; --primary:#44403C; --on:#FAF9F7; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#161615; --text:#EFEEED; --muted:#A7A29F; --primary:#ECE7E2; --on:#161615; } }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
+           background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; text-align:center; }
+    main { max-width:340px; }
+    h1 { font-family:Georgia,"Times New Roman",serif; font-weight:500; font-size:1.6rem; margin:18px 0 8px; }
+    p { color:var(--muted); line-height:1.5; margin:0 0 22px; font-size:.95rem; }
+    button { background:var(--primary); color:var(--on); border:0; border-radius:12px; padding:13px 22px; font-size:1rem; font-weight:600; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <circle cx="32" cy="32" r="29" stroke="#A8A29E" stroke-width="2"/>
+      <path d="M32 9V55M9 32H55" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="32" cy="32" r="4" fill="currentColor"/>
+    </svg>
+    <h1>Sem conexão</h1>
+    <p>Para procurar encruzilhadas, o app precisa de internet. Verifique sua conexão e tente de novo.</p>
+    <button type="button" onclick="location.reload()">Tentar novamente</button>
+  </main>
+</body>
+</html>

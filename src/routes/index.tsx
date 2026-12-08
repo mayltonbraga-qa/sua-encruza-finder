@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findCrossings } from "@/lib/crossings.functions";
 import { fetchCrossings } from "@/lib/overpass";
-import { formatDistance, TYPE_SHORT, type Crossing, type CrossingType } from "@/lib/crossings";
+import { formatDistance, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
 import { geocode } from "@/lib/geocode.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { recordSearch } from "@/lib/history";
@@ -23,6 +23,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Localize encruzilhadas em cruz, em T e cruzamentos múltiplos próximos. Mapa, distância e Street View." },
       { property: "og:title", content: "Sua Encruza" },
       { property: "og:description", content: "Encontre o caminho certo para sua caminhada espiritual." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   // Lets the profile screen reopen a past search: /?lat=..&lng=..&q=..
@@ -229,6 +231,10 @@ function HomePage() {
     [crossings, activeTypes, onlyIsolated],
   );
 
+  // The list shows 50 at a time (the counter above counts all of them).
+  const [shown, setShown] = useState(50);
+  useEffect(() => setShown(50), [crossings, activeTypes, onlyIsolated]);
+
   const toggleType = (t: CrossingType) => {
     setActiveTypes((s) => {
       const n = new Set(s);
@@ -388,7 +394,7 @@ function HomePage() {
         )}
 
         <ul className="flex flex-col gap-2">
-          {visible.slice(0, 50).map((c) => (
+          {visible.slice(0, shown).map((c) => (
             <li key={c.id}>
               <button
                 onClick={() => setSelected(c)}
@@ -398,9 +404,9 @@ function HomePage() {
                   <CrossIcon type={c.type} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium truncate">{c.streets[0] ?? TYPE_SHORT[c.type]}</div>
+                  <div className="text-sm font-medium truncate">{crossingTitle(c)}</div>
                   <div className="text-xs text-muted-foreground truncate">
-                    {TYPE_SHORT[c.type]} · {c.streets.length} {c.streets.length === 1 ? "via" : "vias"}
+                    {TYPE_SHORT[c.type]}
                     {c.isolated && " · pouca movimentação"}
                   </div>
                 </div>
@@ -413,6 +419,11 @@ function HomePage() {
             </li>
           ))}
         </ul>
+        {visible.length > shown && (
+          <Button variant="outline" onClick={() => setShown((n) => n + 50)} className="w-full mt-3">
+            Mostrar mais ({visible.length - shown} restantes)
+          </Button>
+        )}
       </section>
 
       <PlaceSheet crossing={selected} onClose={() => setSelected(null)} />

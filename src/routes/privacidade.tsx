@@ -11,6 +11,10 @@ export const Route = createFileRoute("/privacidade")({
     meta: [
       { title: "Política de privacidade — Sua Encruza" },
       { name: "description", content: "Como o Sua Encruza trata sua localização, sua conta e seus dados." },
+      { property: "og:title", content: "Política de privacidade — Sua Encruza" },
+      { property: "og:description", content: "Como o Sua Encruza trata sua localização, sua conta e seus dados." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: PrivacyPage,

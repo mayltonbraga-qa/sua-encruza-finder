@@ -1,0 +1,98 @@
+# Histórico de versões — Sua Encruza
+
+**Versão atual: v0.7.0** (2026-12-08). Versões 0.x são de pré-lançamento.
+
+Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
+
+## Totais desde o começo (v0.1.0 → v0.7.0)
+
+- **40 alterações**: 18 defeitos corrigidos, 12 funcionalidades novas, 10 melhorias.
+- 8 pendências conhecidas (abaixo).
+
+| Versão | Data | Defeitos | Novos | Melhorias | Total |
+|---|---|---|---|---|---|
+| 0.1.0 | — | — | — | — | base recebida do Lovable (sem alterações) |
+| 0.2.0 | 2026-12-07 | 5 | 3 | 1 | 9 |
+| 0.3.0 | 2026-12-07 | 1 | 1 | 3 | 5 |
+| 0.4.0 | 2026-12-07 | 2 | 3 | 2 | 7 |
+| 0.5.0 | 2026-12-07 | 2 | 2 | 1 | 5 |
+| 0.5.1 | 2026-12-07 | 2 | 0 | 2 | 4 |
+| 0.6.0 | 2026-12-08 | 1 | 3 | 0 | 4 |
+| 0.7.0 | 2026-12-08 | 5 | 0 | 1 | 6 |
+| **Total** | | **18** | **12** | **10** | **40** |
+
+## v0.7.0 — 2026-12-08 — QA rodada 1 (QA-01, QA-02, QA-04, QA-05)
+
+- [Defeito] QA-01: endereço inconsistente. A esquina agora se identifica por "Rua A × Rua B", com bairro e cidade em vez de número de casa, e coordenadas exatas
+- [Defeito] QA-01: a resposta atrasada do endereço sobrescrevia outro local aberto antes
+- [Defeito] QA-02: "Entrar para avaliar" aparecia para usuário já logado
+- [Defeito] QA-04: a lista mostrava só uma rua por item (parecia duplicado) e havia duplicatas reais da mesma esquina
+- [Defeito] A lista mostrava 200 no contador mas só 50 itens: agora tem "Mostrar mais"
+- [Melhoria] QA-05: indicador de carregamento do Street View e aviso de que o número de rua dele é aproximado
+
+## v0.6.0 — 2026-12-08 — App instalável (PWA)
+
+- [Novo] App instalável: manifesto, ícones (incluindo Android adaptável e iPhone) e atalhos
+- [Novo] Tela "Sem conexão" (serviço que só atua quando está offline)
+- [Novo] Cartão "Instalar na tela inicial" no Perfil, para Android e iPhone
+- [Defeito] Tema escuro forçado no HTML e nas notificações, ignorando o tema do aparelho
+
+## v0.5.1 — 2026-12-07 — Resiliência da busca (Overpass)
+
+- [Defeito] Todas as buscas falhavam quando o servidor do app era barrado pelo Overpass (regressão do item 2): plano B direto do celular
+- [Defeito] A lista de servidores tinha um duplicado (kumi e private.coffee são o mesmo serviço)
+- [Melhoria] Erros do Overpass em XML viram mensagem legível, com o motivo de cada servidor
+- [Melhoria] O servidor se identifica (User-Agent) nas chamadas ao Overpass
+
+## v0.5.0 — 2026-12-07 — Movimento e privacidade (item 4)
+
+- [Melhoria] "Pouca movimentação" em 3 níveis (baixo, médio, alto) por tipo de via, faixas, velocidade e proximidade de via movimentada
+- [Novo] Distância até a via movimentada mais próxima e aviso de segurança em locais isolados
+- [Defeito] O IP do usuário era enviado a um terceiro (ipapi.co) sem aviso, contradizendo o texto de privacidade
+- [Defeito] O texto do pedido de localização não refletia o que o app faz
+- [Novo] Página de política de privacidade (/privacidade), em rascunho para revisão
+
+## v0.4.0 — 2026-12-07 — Avaliações, histórico e GPS (item 3)
+
+- [Novo] Avaliação por estrelas com comentário (até 280 caracteres) na tela de detalhes
+- [Novo] Denúncia de comentário e moderação (ocultar avaliação), exigência da Play Store para conteúdo de usuário
+- [Melhoria] Banco endurecido: usuário só altera nota e comentário, limite de 280 caracteres, índice por local
+- [Melhoria] Comentários anônimos: o identificador do autor não é exposto
+- [Defeito] O histórico nunca era gravado (faltava aguardar a chamada ao banco)
+- [Novo] Histórico sem repetições, com as 30 últimas, reabrir busca, remover item e limpar tudo
+- [Defeito] Loop de GPS: a localização era pedida sem parar e sobrescrevia buscas por endereço
+
+## v0.3.0 — 2026-12-07 — Cache no servidor (item 2)
+
+- [Novo] Busca movida para o servidor, com cache no Supabase (tabela crossing_cache)
+- [Melhoria] Cache por área de ~275 m + raio; a distância é recalculada para cada usuário
+- [Melhoria] Se o Overpass cair, serve o último resultado guardado; se o banco cair, a busca continua
+- [Defeito] Resposta incompleta do Overpass (HTTP 200 com aviso de erro) era tratada como "sem resultados"
+- [Melhoria] Raio (500 m, 1 km, 5 km) e coordenadas validados no servidor
+
+## v0.2.0 — 2026-12-07 — Detecção de encruzilhadas + cores (item 1)
+
+- [Defeito] Detecção contava vias do mapa em vez de direções: cruzamentos em cruz e em T com rua contínua não eram encontrados
+- [Defeito] Pontos fora do raio escolhido apareciam na lista
+- [Defeito] Garagens, estacionamentos, vias privadas e rampas entravam como encruzilhadas
+- [Defeito] A mesma esquina aparecia 2 ou mais vezes em avenidas com canteiro e rotatórias
+- [Defeito] O nome da rua aparecia como tipo de via ("residential")
+- [Melhoria] Consulta ao Overpass mais leve (coordenadas já na resposta) e com limite de tempo por servidor
+- [Novo] Paleta "Pedra quente" com tema claro e escuro automáticos em todo o app
+- [Novo] Mapa do Google com estilo claro e escuro e marcadores na nova paleta
+- [Novo] Arquivo de tema reutilizável para a versão nativa (theme.ts)
+
+## v0.1.0 — base
+
+- Projeto recebido do Lovable (React + TanStack Start + Supabase), sem alterações.
+
+## Pendências conhecidas
+
+- QA-03 (média): após o cadastro, avisar que é preciso confirmar o e-mail antes de entrar
+- QA-06 (baixa): botão PROCURAR ENCRUZA sem feedback visível
+- QA-07 (baixa): botões de filtro só com ícone, sem rótulo
+- QA-08 (baixa): e-mail truncado no Perfil (o selo "Edit with Lovable" depende do plano do Lovable, não do código)
+- QA-09 (baixa): tela de abertura longa e mapa abrindo em São Paulo sem GPS
+- Excluir a própria conta dentro do app (exigência da Play Store)
+- Definir o e-mail de contato e revisar a política de privacidade (rascunho)
+- Limite do Overpass público: com muitos usuários, precisa de cache próprio ou dados próprios

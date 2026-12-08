@@ -3,10 +3,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { reverseGeocode } from "@/lib/geocode.functions";
-import { formatDistance, formatWalkTime, TRAFFIC_LABEL, TYPE_LABEL, TYPE_SHORT, type Crossing, type Traffic } from "@/lib/crossings";
+import { crossingTitle, formatDistance, formatWalkTime, TRAFFIC_LABEL, TYPE_LABEL, type Crossing, type Traffic } from "@/lib/crossings";
 import { supabase } from "@/integrations/supabase/client";
 import { RatingSection } from "@/components/RatingSection";
-import { Heart, Navigation, Share2, MapPin } from "lucide-react";
+import { Heart, Loader2, Navigation, Share2, MapPin } from "lucide-react";
 import { toast } from "sonner";
 
 const TRAFFIC_CLASS: Record<Traffic, string> = {
@@ -24,24 +24,43 @@ interface Props {
 export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
   const reverse = useServerFn(reverseGeocode);
   const [address, setAddress] = useState<string | null>(null);
+  const [area, setArea] = useState<string | null>(null);
+  const [areaLoading, setAreaLoading] = useState(false);
   const [favId, setFavId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [svReady, setSvReady] = useState(false);
 
   useEffect(() => {
     setAddress(null);
+    setArea(null);
     setFavId(null);
+    setSvReady(false);
     if (!crossing) return;
-    reverse({ data: { lat: crossing.lat, lng: crossing.lng } }).then((r) => setAddress(r.address));
+    // `cancelled` guards against late answers: without it, the reply for a crossing opened
+    // earlier could overwrite the one on screen (showing another street's address).
+    let cancelled = false;
+    setAreaLoading(true);
+    reverse({ data: { lat: crossing.lat, lng: crossing.lng } })
+      .then((r) => {
+        if (cancelled) return;
+        setAddress(r.address);
+        setArea(r.area);
+      })
+      .catch(() => {})
+      .finally(() => !cancelled && setAreaLoading(false));
     supabase.auth.getUser().then(({ data }) => {
-      if (!data.user) return;
+      if (cancelled || !data.user) return;
       supabase
         .from("favorites")
         .select("id")
         .eq("user_id", data.user.id)
         .eq("osm_node_id", crossing.id)
         .maybeSingle()
-        .then(({ data: f }) => setFavId(f?.id ?? null));
+        .then(({ data: f }) => !cancelled && setFavId(f?.id ?? null));
     });
+    return () => {
+      cancelled = true;
+    };
   }, [crossing, reverse]);
 
   if (!crossing) return null;
@@ -71,8 +90,8 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
           .insert({
             user_id: u.user.id,
             osm_node_id: crossing.id,
-            name: address ?? TYPE_LABEL[crossing.type],
-            address,
+            name: crossingTitle(crossing),
+            address: area ?? address,
             crossing_type: crossing.type,
             latitude: crossing.lat,
             longitude: crossing.lng,
@@ -92,8 +111,9 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
   }
 
   async function share() {
-    const url = `https://www.google.com/maps?q=${crossing!.lat},${crossing!.lng}`;
-    const text = `${TYPE_LABEL[crossing!.type]} — Sua Encruza`;
+    if (!crossing) return;
+    const url = `https://www.google.com/maps?q=${crossing.lat},${crossing.lng}`;
+    const text = `${crossingTitle(crossing)} — Sua Encruza`;
     if (navigator.share) {
       try { await navigator.share({ title: text, text, url }); } catch {}
     } else {
@@ -108,7 +128,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
         <SheetHeader className="px-5 pt-5 pb-3 text-left">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center rounded-full border border-gold/30 bg-gold/10 px-2.5 py-0.5 text-[11px] font-medium text-gold">
-              {TYPE_SHORT[crossing.type]}
+              {TYPE_LABEL[crossing.type]}
             </span>
             {crossing.isolated && (
               <span className="inline-flex items-center rounded-full border border-border bg-secondary px-2.5 py-0.5 text-[11px] text-muted-foreground">
@@ -117,11 +137,14 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
             )}
           </div>
           <SheetTitle className="font-display text-2xl text-foreground leading-tight">
-            {TYPE_LABEL[crossing.type]}
+            {crossingTitle(crossing)}
           </SheetTitle>
           <p className="text-sm text-muted-foreground flex items-start gap-1.5">
             <MapPin className="h-3.5 w-3.5 mt-0.5 shrink-0 text-gold" />
-            <span>{address ?? "Buscando endereço…"}</span>
+            <span>{area ?? (areaLoading ? "Buscando região…" : "Região não identificada")}</span>
+          </p>
+          <p className="text-[11px] text-muted-foreground pl-5">
+            Ponto exato: {crossing.lat.toFixed(5)}, {crossing.lng.toFixed(5)}
           </p>
         </SheetHeader>
 
@@ -173,20 +196,33 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
 
         <div className="px-5 mt-4">
           <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Street View</div>
-          <div className="aspect-video rounded-lg overflow-hidden border border-border bg-graphite">
+          <div className="relative aspect-video rounded-lg overflow-hidden border border-border bg-graphite">
             {streetViewSrc ? (
-              <iframe
-                title="Street View"
-                src={streetViewSrc}
-                className="w-full h-full"
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                allow="accelerometer; gyroscope"
-              />
+              <>
+                <iframe
+                  key={`${crossing.lat},${crossing.lng}`}
+                  title="Street View"
+                  src={streetViewSrc}
+                  className="w-full h-full"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  allow="accelerometer; gyroscope"
+                  onLoad={() => setTimeout(() => setSvReady(true), 1200)}
+                />
+                {!svReady && (
+                  <div className="absolute inset-0 grid place-items-center bg-graphite/80 pointer-events-none">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" /> Carregando Street View…
+                    </div>
+                  </div>
+                )}
+              </>
             ) : (
               <div className="grid place-items-center h-full text-xs text-muted-foreground">Street View indisponível</div>
             )}
           </div>
+          <p className="text-[11px] text-muted-foreground mt-1.5">
+            A imagem é a mais próxima disponível; o número de rua que o Street View exibe é aproximado. O ponto exato é o do mapa.
+          </p>
         </div>
 
         <RatingSection osmNodeId={crossing.id} />

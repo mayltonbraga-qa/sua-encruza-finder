@@ -14,3 +14,7 @@
 - Keep live access-control regressions in security-tests, using environment-only credentials and disposable accounts, so real row-level policies are tested without touching customer data.
 
 - Tests in tests/ are standalone bun scripts (run with `bun tests/<file>.ts`), not vitest; why: they came that way from the user's GitHub work.
+
+- Keep PWA registration client-only and production-only, and cache only the offline page so app updates and private data never become stale in a service worker.
+- Keep crossing identity and region parsing in pure shared helpers so list titles, detail views, favorites and tests agree.
+- Keep displayed release information in src/lib/version.ts and align it with VERSION.txt and CHANGELOG.md so users can identify their installed version.

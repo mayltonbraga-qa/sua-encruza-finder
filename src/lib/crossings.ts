@@ -64,3 +64,18 @@ export const TRAFFIC_LABEL: Record<Traffic, string> = {
   media: "Médio",
   alta: "Alto",
 };
+
+const collator = new Intl.Collator("pt-BR");
+
+/**
+ * The identity of a crossing is the streets that meet there ("Rua A × Rua B"), NOT a house
+ * number: a street address near the point is arbitrary and changes between sources.
+ * Sorted, so the same crossing always gets the same title.
+ */
+export function crossingTitle(c: Pick<Crossing, "streets">): string {
+  const names = [...new Set(c.streets.map((s) => s.trim()).filter(Boolean))].sort(collator.compare);
+  if (names.length === 0) return "Cruzamento sem nome";
+  if (names.length === 1) return `${names[0]} × via sem nome`;
+  if (names.length === 2) return `${names[0]} × ${names[1]}`;
+  return `${names[0]} × ${names[1]} +${names.length - 2}`;
+}

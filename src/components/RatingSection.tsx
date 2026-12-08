@@ -33,11 +33,11 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
 
   const load = useCallback(async () => {
     // Public list never includes author ids; the user's own rating is fetched separately.
-    const [{ data: u }, { data: pub }] = await Promise.all([
-      supabase.auth.getUser(),
+    const [{ data: sess }, { data: pub }] = await Promise.all([
+      supabase.auth.getSession(),
       supabase.rpc("get_public_ratings", { _osm_node_id: osmNodeId }),
     ]);
-    const uid = u.user?.id ?? null;
+    const uid = sess.session?.user.id ?? null;
     let own: { id: string; rating: number; comment: string | null } | null = null;
     if (uid) {
       const { data } = await supabase
@@ -50,6 +50,14 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
     }
     return { uid, pub: (pub ?? []) as RatingRow[], own };
   }, [osmNodeId]);
+
+  const [authTick, setAuthTick] = useState(0);
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") setAuthTick((n) => n + 1);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,12 +75,16 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
         setStars(own?.rating ?? 0);
         setText(own?.comment ?? "");
       })
-      .catch(() => {})
+      .catch(async () => {
+        // The ratings request failed, but we still must know whether the user is signed in.
+        const { data } = await supabase.auth.getSession();
+        if (!cancelled) setUserId(data.session?.user.id ?? null);
+      })
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [load]);
+  }, [load, authTick]);
 
   async function refresh() {
     const { uid, pub, own } = await load();
@@ -193,7 +205,11 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
                 <Trash2 className="h-3.5 w-3.5 mr-1" /> Remover
               </Button>
             )}
-            {userId ? (
+            {loading ? (
+              <Button type="button" size="sm" disabled className="bg-primary text-primary-foreground">
+                Carregando…
+              </Button>
+            ) : userId ? (
               <Button type="button" size="sm" onClick={save} disabled={busy || stars === 0} className="bg-primary text-primary-foreground hover:bg-primary/90">
                 {mine ? "Atualizar" : "Enviar"}
               </Button>

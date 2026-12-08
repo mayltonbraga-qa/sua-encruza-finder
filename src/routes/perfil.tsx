@@ -4,6 +4,7 @@ import { AppShell, ScreenHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "@/components/Logo";
+import { InstallCard } from "@/components/InstallCard";
 import { LogOut, History, MapPin, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -14,6 +15,10 @@ export const Route = createFileRoute("/perfil")({
     meta: [
       { title: "Perfil — Sua Encruza" },
       { name: "description", content: "Seu perfil, histórico e configurações no Sua Encruza." },
+      { property: "og:title", content: "Perfil — Sua Encruza" },
+      { property: "og:description", content: "Seu perfil, histórico e configurações no Sua Encruza." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ProfilePage,
@@ -153,6 +158,8 @@ function ProfilePage() {
             </div>
           </>
         )}
+
+        <InstallCard />
 
         <div className="mt-8 text-center text-[11px] text-muted-foreground italic">
           Sua Encruza · com respeito a todas as tradições

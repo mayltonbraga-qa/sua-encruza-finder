@@ -1,0 +1,5 @@
+Sua Encruza v0.7.0
+Data: 2026-12-08
+Alterações desde o começo: 40 (18 defeitos corrigidos, 12 novos, 10 melhorias)
+Pendências conhecidas: 8
+Detalhes: CHANGELOG.md

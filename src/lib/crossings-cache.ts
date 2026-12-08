@@ -28,7 +28,7 @@ export function snapCenter(c: LatLng): LatLng {
 }
 
 export function cacheKey(snapped: LatLng, radius: number): string {
-  return `v2:${snapped.lat.toFixed(4)}:${snapped.lng.toFixed(4)}:${radius}`;
+  return `v3:${snapped.lat.toFixed(4)}:${snapped.lng.toFixed(4)}:${radius}`;
 }
 
 /** Recompute distances from the user's real position, drop what is outside the radius. */
