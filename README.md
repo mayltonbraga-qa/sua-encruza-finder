@@ -1,202 +1,58 @@
-# Encruzilhada Espiritual
+# Sua Encruza
 
-Crie um aplicativo mobile moderno chamado Sua Encruza.
+**Encontre o caminho certo para sua caminhada espiritual.**
 
-Objetivo do aplicativo
+O Sua Encruza é um aplicativo web que ajuda praticantes de religiões de matriz africana a localizar cruzamentos e encruzilhadas em áreas urbanas, utilizando dados geográficos e integração com mapas.
 
-O Sua Encruza é um aplicativo que ajuda praticantes de religiões de matriz africana a localizar cruzamentos e encruzilhadas em áreas urbanas utilizando dados geográficos e integração com mapas.
+## O que é
 
-O aplicativo deve permitir que o usuário encontre facilmente:
+O app identifica encruzilhadas próximas à localização do usuário e exibe cada ponto no mapa, com endereço, tipo de cruzamento, distância e visualização no Street View — para que a pessoa encontre o local certo com segurança e praticidade.
 
-Encruzilhadas de 4 vias (cruz)
+## Público-alvo
 
-Encruzilhadas em T
+Praticantes de Umbanda, Quimbanda, Candomblé e outras tradições espiritualistas que utilizam encruzilhadas em suas práticas religiosas.
 
-Cruzamentos com múltiplas saídas
+## Funcionalidades
 
-Estradas e vias afastadas da movimentação intensa
+- **Busca por endereço** — encontre encruzilhadas em qualquer cidade
+- **Encruzilhadas próximas** — mapa centralizado na sua localização, com os pontos mais próximos
+- **Mapa interativo** — marcadores para cada encruzilhada, com distância, tempo estimado de chegada e rota no Google Maps
+- **Filtros** — por tipo de cruzamento (em cruz, em T ou isolado) e por distância (até 500 m, 1 km ou 5 km), incluindo apenas locais com pouca movimentação
+- **Detalhes do local** — endereço, tipo de cruzamento, distância, Street View e botão "Abrir Rota"
+- **Avaliação dos locais** — os usuários avaliam e comentam as encruzilhadas
+- **Favoritos** — salve seus locais e monte sua lista pessoal
+- **Histórico** — locais pesquisados recentemente
+- **Compartilhamento** — compartilhe um local com outras pessoas
 
-Locais próximos à localização atual do usuário
+## Diferenciais
 
-O aplicativo deve utilizar geolocalização e integração com Google Maps para exibir os pontos encontrados.
+- Detecção automática de cruzamentos a partir dos dados do mapa, identificando os pontos onde três ou mais vias se encontram
+- Visualização no Street View antes de ir até o local
+- Identificação visual do tipo de cada encruzilhada
 
-Público-alvo
+## Tecnologias
 
-Praticantes de:
+- React
+- Google Maps API
+- Google Places API
+- Geolocation API
+- Supabase (autenticação e favoritos)
 
-Umbanda
+> **Nota técnica:** o Google Maps não entrega diretamente uma lista de "encruzilhadas". O app analisa a malha viária para identificar automaticamente os pontos onde três ou mais vias se encontram. O OpenStreetMap é uma alternativa mais flexível e econômica para esse tipo de detecção.
 
-Quimbanda
+## Acesse
 
-Candomblé
+**App:** https://sua-encruza-finder.lovable.app
 
-Outras tradições espiritualistas que utilizam encruzilhadas em práticas religiosas
+## Qualidade (QA)
 
-Funcionalidades principais
+Testes de qualidade do app ficam em [`docs/qa/`](docs/qa/) — relatórios, defeitos encontrados e textos das Issues.
 
-Tela Inicial
-
-Exibir:
-
-Campo de busca por endereço
-
-Botão "Encontrar Encruzilhadas Próximas"
-
-Mapa centralizado na localização do usuário
-
-Lista de encruzilhadas próximas
-
-Mapa Interativo
-
-Exibir:
-
-Marcadores para cada encruzilhada encontrada
-
-Distância em metros
-
-Tempo estimado para chegar
-
-Opção de abrir rota no Google Maps
-
-Filtros
-
-Permitir filtrar por:
-
-Encruzilhada em cruz (4 vias)
-
-Encruzilhada em T
-
-Cruzamentos isolados
-
-Até 500 metros
-
-Até 1 km
-
-Até 5 km
-
-Apenas locais com pouca movimentação
-
-Detalhes do Local
-
-Ao clicar em um marcador mostrar:
-
-Endereço
-
-Tipo de cruzamento
-
-Distância
-
-Visualização no Street View
-
-Botão "Abrir Rota"
-
-Favoritos
-
-Permitir:
-
-Salvar locais favoritos
-
-Criar lista pessoal de locais
-
-Histórico
-
-Registrar:
-
-Locais pesquisados recentemente
-
-Design
-
-Estilo:
-
-Elegante
-
-Espiritual
-
-Moderno
-
-Inspirado em caminhos e encruzilhadas
-
-Paleta de cores:
-
-Preto
-
-Vermelho escuro
-
-Dourado discreto
-
-Cinza grafite
-
-Ícones:
-
-Bússola
-
-Caminhos
-
-Mapa
-
-Localização
-
-Visual limpo e respeitoso com todas as tradições religiosas.
-
-Tecnologias
-
-React Native
-
-Google Maps API
-
-Google Places API
-
-Geolocation API
-
-Supabase para autenticação e favoritos
-
-Estrutura das telas
-
-Splash Screen com logo "Sua Encruza"
-
-Login opcional
-
-Home
-
-Mapa
-
-Detalhes do Local
-
-Favoritos
-
-Perfil
-
-Diferenciais
-
-Detectar automaticamente cruzamentos através dos dados do mapa.
-
-Exibir Street View do local.
-
-Permitir compartilhamento de localização.
-
-Sistema de avaliação dos locais pelos usuários.
-
-Identificação visual do tipo de encruzilhada.
-
-Slogan
-
-"Encontre o caminho certo para sua caminhada espiritual."
-
-Uma observação importante: os dados do Google Maps normalmente não entregam diretamente uma lista de "encruzilhadas". Para funcionar bem, o app provavelmente precisará analisar a malha viária através da API do Google Maps ou da API do OpenStreetMap⁠�, identificando automaticamente os pontos onde três ou mais vias se encontram. O OpenStreetMap costuma ser mais flexível e econômico para esse tipo de projeto.
+## Desenvolvimento
 
 This project was built with [Lovable](https://lovable.dev).
 
-**Live app**: https://sua-encruza-finder.lovable.app
-
-## Build with Lovable
-
 Continue developing this project in the [Lovable editor](https://lovable.dev/projects/11642e56-699b-4fea-9edf-ed77ee3c2b39).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
 
 Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
 
