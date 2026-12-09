@@ -13,4 +13,4 @@
 
 - [x] Import the v0.10.0 archive while retaining extras, generated files, review privacy, recovery behavior and offline-only caching.
 - [x] Verify all twelve test scripts, real search, filters, detail view and signed-in Profile/Favorites on mobile; desktop has no overflow or runtime errors. Google Maps/Street View and recovery email delivery remain unverified.
-- [ ] Publish all updates together using the requested shorter Lovable URL.
+- [x] Request publication of all updates at https://suaencruza.lovable.app after the completed basic security checks; deployment completion is not yet confirmed.
