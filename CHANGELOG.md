@@ -1,13 +1,13 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v0.9.0** (2026-12-08). Versões 0.x são de pré-lançamento.
+**Versão atual: v0.10.0** (2026-12-08). Versões 0.x são de pré-lançamento.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v0.9.0)
+## Totais desde o começo (v0.1.0 → v0.10.0)
 
-- **49 alterações**: 24 defeitos corrigidos, 13 funcionalidades novas, 12 melhorias.
-- 5 pendências conhecidas (abaixo).
+- **62 alterações**: 33 defeitos corrigidos, 15 funcionalidades novas, 14 melhorias.
+- 6 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
 |---|---|---|---|---|---|
@@ -22,7 +22,24 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 0.7.1 | 2026-12-08 | 1 | 0 | 1 | 2 |
 | 0.8.0 | 2026-12-08 | 3 | 0 | 1 | 4 |
 | 0.9.0 | 2026-12-08 | 2 | 1 | 0 | 3 |
-| **Total** | | **24** | **13** | **12** | **49** |
+| 0.10.0 | 2026-12-08 | 9 | 2 | 2 | 13 |
+| **Total** | | **33** | **15** | **14** | **62** |
+
+## v0.10.0 — 2026-12-08 — Reteste de QA + novo logo e animação
+
+- [Novo] Novo logo (dois tridentes cruzados) em todo o app, nos ícones do app instalável, no favicon e na tela sem conexão
+- [Novo] Animação de carregamento (o vídeo do logo, em loop e sem som) na abertura, nos Favoritos e no Perfil; sem animação para quem pede menos movimento no celular
+- [Defeito] QA-04: a mesma esquina ainda aparecia duas vezes (T e Cruz da mesma avenida, versões com e sem "+1"); agora ruas em comum a até 90 m viram uma esquina só, e as sem nome a até 20 m
+- [Defeito] N1: o filtro por tipo parecia quebrado (os três botões começavam marcados e tocar DESLIGAVA o tipo); agora tocar mostra só aquele tipo, os botões mostram quantos há de cada, e o contador diz "N de M"
+- [Defeito] N2: depois de buscar um endereço a lista mantinha as distâncias antigas (uma busca antiga terminava depois e sobrescrevia a nova); agora só a busca mais recente vale e a lista mostra "Atualizando…"
+- [Defeito] N3: mapa girado, inclinado e em branco depois de buscar um endereço; o mapa agora é plano e travado (sem girar nem inclinar) e se reajusta quando muda de tamanho (correção preventiva: não consegui reproduzir o defeito)
+- [Defeito] N4: o bairro às vezes ficava "Região não identificada"; agora tenta de novo, lembra o resultado e tem o botão "Tentar de novo"
+- [Defeito] N5: a aba Favoritos ficava vazia por segundos, sem indicador; agora mostra a animação de carregamento e lê a sessão salva, que é instantânea
+- [Defeito] N6 e QA-03: o Perfil mostrava "Bem-vindo / Entrar ou cadastrar" mesmo com a pessoa logada; agora espera a sessão salva antes de decidir
+- [Defeito] N7: "Cruzamento sem nome" não ajudava; agora diz "perto de Rua X" (rua com nome até 120 m)
+- [Defeito] QA-01: o Street View mostrava um número de rua diferente do app; agora é um Street View próprio, sem o rótulo de endereço e virado para a esquina, que avisa quando não há imagem (com o modelo antigo como plano B)
+- [Melhoria] QA-08: e-mail longo quebra a linha em @ e ponto, e não no meio de uma palavra
+- [Melhoria] QA-09: o app começa a baixar o mapa do Google durante a tela de abertura e conecta cedo aos servidores do Google
 
 ## v0.9.0 — 2026-12-08 — Senha, e-mail cortado e abertura (QA-08, QA-09)
 
@@ -111,6 +128,7 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 
 - Selo "Edit with Lovable" cobrindo a tela no celular: some nas configurações do projeto no Lovable (depende do plano), não é código
 - Testar de ponta a ponta o e-mail de redefinição de senha no app publicado (depende do envio de e-mails e das URLs permitidas do login no projeto)
-- Excluir a própria conta dentro do app (exigência da Play Store)
+- Excluir a própria conta dentro do app (só é exigido na Play Store; fica para depois, já que o app segue na web)
 - Definir o e-mail de contato e revisar a política de privacidade (rascunho)
+- Retestar no navegador real: N3 (mapa plano após buscar endereço) e QA-01 (Street View sem rótulo de endereço), que não pude reproduzir nem ver funcionando aqui
 - Limite do Overpass público: com muitos usuários, precisa de cache próprio ou dados próprios

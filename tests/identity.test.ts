@@ -53,8 +53,10 @@ check("same crossing mapped twice, 7 m apart -> one",
   detectCrossings([...cross(100, 0, 0, "Rua A", "Rua B"), ...cross(200, 5, 5, "Rua A", "Rua B")], O, 500).length, 1);
 check("two crossings 7 m apart with DIFFERENT streets -> both kept",
   detectCrossings([...cross(100, 0, 0, "Rua A", "Rua B"), ...cross(200, 5, 5, "Rua C", "Rua D")], O, 500).length, 2);
-check("same streets but 60 m apart -> both kept",
-  detectCrossings([...cross(100, 0, 0, "Rua A", "Rua B"), ...cross(200, 60, 0, "Rua A", "Rua B")], O, 500).length, 2);
+check("same streets 60 m apart -> one crossing drawn in pieces (wide median)",
+  detectCrossings([...cross(100, 0, 0, "Rua A", "Rua B"), ...cross(200, 60, 0, "Rua A", "Rua B")], O, 500).length, 1);
+check("same streets but 150 m apart -> two different places, both kept",
+  detectCrossings([...cross(100, 0, 0, "Rua A", "Rua B"), ...cross(200, 150, 0, "Rua A", "Rua B")], O, 500).length, 2);
 
 console.log(fails ? `${fails} FAILED` : "ALL PASSED");
 process.exit(fails ? 1 : 0);

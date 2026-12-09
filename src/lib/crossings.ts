@@ -15,6 +15,7 @@ export interface Crossing {
   busyNearMeters?: number; // distance to the nearest busy road (only when one is close)
   roadClasses?: string[]; // OSM highway classes that meet here (residential, tertiary...)
   roundabout?: boolean; // part of a roundabout
+  nearStreet?: string; // closest named street, only for crossings that have no name of their own
 }
 
 export function classifyDegree(degree: number): CrossingType {
@@ -72,9 +73,9 @@ const collator = new Intl.Collator("pt-BR");
  * number: a street address near the point is arbitrary and changes between sources.
  * Sorted, so the same crossing always gets the same title.
  */
-export function crossingTitle(c: Pick<Crossing, "streets">): string {
+export function crossingTitle(c: Pick<Crossing, "streets" | "nearStreet">): string {
   const names = [...new Set(c.streets.map((s) => s.trim()).filter(Boolean))].sort(collator.compare);
-  if (names.length === 0) return "Cruzamento sem nome";
+  if (names.length === 0) return c.nearStreet ? `Cruzamento sem nome · perto de ${c.nearStreet}` : "Cruzamento sem nome";
   if (names.length === 1) return `${names[0]} × via sem nome`;
   if (names.length === 2) return `${names[0]} × ${names[1]}`;
   return `${names[0]} × ${names[1]} +${names.length - 2}`;

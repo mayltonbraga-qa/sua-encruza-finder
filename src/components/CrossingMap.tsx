@@ -19,6 +19,9 @@ export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterC
   const mapRef = useRef<any>(null);
   const userMarkerRef = useRef<any>(null);
   const markersRef = useRef<Map<number, any>>(new Map());
+  const resizeRef = useRef<ResizeObserver | null>(null);
+
+  useEffect(() => () => resizeRef.current?.disconnect(), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,7 +38,27 @@ export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterC
           styles: getMapStyle(),
           clickableIcons: false,
           backgroundColor: prefersDark() ? "#161615" : "#FAF9F7",
+          // A flat street map only: no rotation, no tilt. (A rotated map with blank tiles was
+          // reported after address searches; the vector renderer is what allows rotating.)
+          ...(g.maps.RenderingType ? { renderingType: g.maps.RenderingType.RASTER } : {}),
+          mapTypeId: "roadmap",
+          heading: 0,
+          tilt: 0,
+          rotateControl: false,
+          headingInteractionEnabled: false,
+          tiltInteractionEnabled: false,
         });
+        // Tiles stay blank when the map was sized while hidden/animating: tell it whenever its box changes.
+        if (typeof ResizeObserver !== "undefined") {
+          resizeRef.current?.disconnect();
+          resizeRef.current = new ResizeObserver(() => {
+            if (!mapRef.current) return;
+            const c = mapRef.current.getCenter();
+            g.maps.event.trigger(mapRef.current, "resize");
+            if (c) mapRef.current.setCenter(c);
+          });
+          resizeRef.current.observe(ref.current);
+        }
         if (onCenterChange) {
           mapRef.current.addListener("dragend", () => {
             const c = mapRef.current.getCenter();
@@ -43,7 +66,14 @@ export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterC
           });
         }
       } else {
-        mapRef.current.panTo(center);
+        // A new place (GPS, searched address, history): jump there with a clean camera.
+        const m = mapRef.current;
+        m.setCenter(center);
+        m.setZoom(16);
+        if (m.getHeading?.()) m.setHeading(0);
+        if (m.getTilt?.()) m.setTilt(0);
+        g.maps.event.trigger(m, "resize");
+        m.setCenter(center);
       }
       // user marker
       if (!userMarkerRef.current) {

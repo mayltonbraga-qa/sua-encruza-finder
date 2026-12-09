@@ -40,18 +40,18 @@ export function roadWeight(tags?: Record<string, string>): number {
   return Math.min(w, 5);
 }
 
-/** Grid index of busy road segments, to find the nearest one without scanning them all. */
-class SegIndex {
+/** Grid index of road segments, to find the nearest one without scanning them all. */
+class SegIndex<T = undefined> {
   private cellLat = 0.0015; // ~166 m, larger than BUSY_SEARCH_M
   private cellLng: number;
-  private cells = new Map<string, Array<[LatLng, LatLng]>>();
+  private cells = new Map<string, Array<[LatLng, LatLng, T | undefined]>>();
   constructor(refLat: number) {
     this.cellLng = this.cellLat / Math.max(Math.cos((refLat * Math.PI) / 180), 0.2);
   }
   private key(i: number, j: number) {
     return `${i}:${j}`;
   }
-  add(a: LatLng, b: LatLng) {
+  add(a: LatLng, b: LatLng, payload?: T) {
     const i0 = Math.floor(Math.min(a.lat, b.lat) / this.cellLat);
     const i1 = Math.floor(Math.max(a.lat, b.lat) / this.cellLat);
     const j0 = Math.floor(Math.min(a.lng, b.lng) / this.cellLng);
@@ -61,31 +61,35 @@ class SegIndex {
         const k = this.key(i, j);
         let list = this.cells.get(k);
         if (!list) this.cells.set(k, (list = []));
-        list.push([a, b]);
+        list.push([a, b, payload]);
       }
     }
   }
-  /** Distance in meters to the nearest segment, or null if none within maxM. */
-  nearest(p: LatLng, maxM: number): number | null {
+  /** The nearest segment (distance in meters + what was stored with it), or null if none within maxM. */
+  nearest(p: LatLng, maxM: number): { dist: number; payload: T | undefined } | null {
     const ci = Math.floor(p.lat / this.cellLat);
     const cj = Math.floor(p.lng / this.cellLng);
     const kx = 111320 * Math.cos((p.lat * Math.PI) / 180);
     const ky = 110540;
     let best = Infinity;
+    let bestPayload: T | undefined;
     for (let i = ci - 1; i <= ci + 1; i++) {
       for (let j = cj - 1; j <= cj + 1; j++) {
-        for (const [a, b] of this.cells.get(this.key(i, j)) ?? []) {
+        for (const [a, b, payload] of this.cells.get(this.key(i, j)) ?? []) {
           const ax = (a.lng - p.lng) * kx, ay = (a.lat - p.lat) * ky;
           const bx = (b.lng - p.lng) * kx, by = (b.lat - p.lat) * ky;
           const dx = bx - ax, dy = by - ay;
           const len2 = dx * dx + dy * dy;
           const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2));
           const d = Math.hypot(ax + t * dx, ay + t * dy);
-          if (d < best) best = d;
+          if (d < best) {
+            best = d;
+            bestPayload = payload;
+          }
         }
       }
     }
-    return best <= maxM ? best : null;
+    return best <= maxM ? { dist: best, payload: bestPayload } : null;
   }
 }
 
@@ -130,22 +134,70 @@ way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential|livin
 out geom qt;`;
 }
 
-/** Two "crossings" of the same streets a few meters apart are one crossing mapped twice. */
-export const DUPLICATE_DISTANCE_M = 12;
-export function dedupeNearby(sorted: Crossing[], withinM = DUPLICATE_DISTANCE_M): Crossing[] {
-  const byNames = new Map<string, Crossing[]>();
-  const kept: Crossing[] = [];
-  for (const c of sorted) {
-    const key = [...c.streets].sort().join("|");
-    if (key) {
-      const same = byNames.get(key);
-      if (same?.some((k) => haversine(k, c) <= withinM)) continue;
-      if (same) same.push(c);
-      else byNames.set(key, [c]);
+/** Same streets (or both unnamed) this close = the same crossing mapped twice. */
+export const DUPLICATE_DISTANCE_M = 20;
+/**
+ * Two crossings that share 2+ street names this close are ONE crossing drawn in pieces
+ * (avenues with a wide median, split carriageways, a roundabout between the streets).
+ */
+export const SAME_STREETS_MERGE_M = 90;
+
+const TRAFFIC_RANK: Record<Traffic, number> = { baixa: 0, media: 1, alta: 2 };
+
+const sharesTwoNames = (a: string[], b: string[]) => a.filter((x) => b.includes(x)).length >= 2;
+const nameKey = (c: Crossing) => [...c.streets].sort().join("|");
+
+/** Merges pieces of the same crossing, then recomputes the distances and the order. */
+export function mergeDuplicates(list: Crossing[], center: LatLng): Crossing[] {
+  type Merged = Crossing & { _n: number };
+  const kept: Merged[] = [];
+  const cellLat = 0.001; // ~111 m, larger than SAME_STREETS_MERGE_M
+  const cellLng = cellLat / Math.max(Math.cos((center.lat * Math.PI) / 180), 0.2);
+  const buckets = new Map<string, Merged[]>();
+  const cellOf = (c: LatLng) => [Math.floor(c.lat / cellLat), Math.floor(c.lng / cellLng)] as const;
+
+  for (const c of list) {
+    const [ci, cj] = cellOf(c);
+    let match: Merged | undefined;
+    for (let i = ci - 1; i <= ci + 1 && !match; i++) {
+      for (let j = cj - 1; j <= cj + 1 && !match; j++) {
+        match = buckets.get(`${i}:${j}`)?.find((k) => {
+          const d = haversine(k, c);
+          if (d <= DUPLICATE_DISTANCE_M && nameKey(k) === nameKey(c)) return true;
+          return d <= SAME_STREETS_MERGE_M && sharesTwoNames(k.streets, c.streets);
+        });
+      }
     }
-    kept.push(c);
+    if (match) {
+      const n = match._n + 1;
+      match.lat = (match.lat * match._n + c.lat) / n;
+      match.lng = (match.lng * match._n + c.lng) / n;
+      match._n = n;
+      match.streets = Array.from(new Set([...match.streets, ...c.streets])).slice(0, 4);
+      match.degree = Math.max(match.degree, c.degree);
+      match.type = classifyDegree(match.degree);
+      match.id = Math.min(match.id, c.id);
+      match.roadClasses = Array.from(new Set([...(match.roadClasses ?? []), ...(c.roadClasses ?? [])]));
+      match.roundabout = match.roundabout || c.roundabout;
+      match.nearStreet = match.nearStreet ?? c.nearStreet;
+      const worse = TRAFFIC_RANK[c.traffic ?? "baixa"] > TRAFFIC_RANK[match.traffic ?? "baixa"] ? c.traffic : match.traffic;
+      match.traffic = worse;
+      match.isolated = worse === "baixa";
+      match.busyNearMeters =
+        match.busyNearMeters != null && c.busyNearMeters != null ? Math.min(match.busyNearMeters, c.busyNearMeters) : (match.busyNearMeters ?? c.busyNearMeters);
+      continue;
+    }
+    const m: Merged = { ...c, _n: 1 };
+    kept.push(m);
+    const key = `${ci}:${cj}`;
+    const b = buckets.get(key);
+    if (b) b.push(m);
+    else buckets.set(key, [m]);
   }
-  return kept;
+
+  return kept
+    .map(({ _n, ...c }) => ({ ...c, distanceMeters: haversine(center, c) }))
+    .sort((a, b) => a.distanceMeters - b.distanceMeters);
 }
 
 /** Overpass sometimes answers with an XML/HTML error page instead of JSON. */
@@ -256,7 +308,7 @@ export function detectCrossings(
       ways.push(el);
       if (el.geometry) {
         el.nodes.forEach((nid, i) => {
-          const g = el.geometry![i];
+          const g = el.geometry?.[i];
           if (g) coords.set(nid, { lat: g.lat, lng: g.lon });
         });
       }
@@ -273,7 +325,8 @@ export function detectCrossings(
     s.add(b);
   };
   for (const w of ways) {
-    const ids = w.nodes!;
+    const ids = w.nodes;
+    if (!ids) continue;
     const isRound = w.tags?.junction === "roundabout" || w.tags?.junction === "circular";
     for (let i = 0; i < ids.length; i++) {
       let s = nodeWays.get(ids[i]);
@@ -299,7 +352,11 @@ export function detectCrossings(
   const parent = new Map<number, number>();
   const find = (x: number): number => {
     let r = x;
-    while (parent.get(r) !== r) r = parent.get(r)!;
+    while (true) {
+      const next = parent.get(r);
+      if (next == null || next === r) break;
+      r = next;
+    }
     parent.set(x, r);
     return r;
   };
@@ -317,7 +374,8 @@ export function detectCrossings(
     s.add(n);
   };
   for (const w of ways) {
-    const ids = w.nodes!;
+    const ids = w.nodes;
+    if (!ids) continue;
     let last = -1;
     let acc = 0;
     for (let i = 0; i < ids.length; i++) {
@@ -338,14 +396,21 @@ export function detectCrossings(
   }
 
   // Busy-road index (for the traffic estimate).
-  const busyIndex = new SegIndex(center.lat);
+  const busyIndex = new SegIndex<undefined>(center.lat);
+  // Every named street, to label crossings that have no name of their own ("perto de Rua X").
+  const nameIndex = new SegIndex<string>(center.lat);
   for (const w of ways) {
-    if (roadWeight(w.tags) < BUSY_WEIGHT_MIN) continue;
-    const ids = w.nodes!;
+    const busyWay = roadWeight(w.tags) >= BUSY_WEIGHT_MIN;
+    const streetName = w.tags?.name;
+    if (!busyWay && !streetName) continue;
+    const ids = w.nodes;
+    if (!ids) continue;
     for (let i = 1; i < ids.length; i++) {
       const a = coords.get(ids[i - 1]);
       const b = coords.get(ids[i]);
-      if (a && b) busyIndex.add(a, b);
+      if (!a || !b) continue;
+      if (busyWay) busyIndex.add(a, b);
+      if (streetName) nameIndex.add(a, b, streetName);
     }
   }
 
@@ -374,11 +439,12 @@ export function detectCrossings(
     // Directions leaving the crossing.
     let degree: number;
     if (members.length === 1) {
-      degree = neighbors.get(members[0])!.size;
+      const first = members[0];
+      degree = first == null ? 0 : (neighbors.get(first)?.size ?? 0);
     } else {
       const bearings: number[] = [];
       for (const m of members) {
-        for (const n of neighbors.get(m)!) {
+        for (const n of neighbors.get(m) ?? []) {
           if (internalArms.get(m)?.has(n)) continue;
           const np = coords.get(n);
           if (np) bearings.push(bearing(pos, np));
@@ -404,7 +470,8 @@ export function detectCrossings(
       }
     }
 
-    const nearest = busyIndex.nearest(pos, BUSY_SEARCH_M);
+    const nearestBusy = busyIndex.nearest(pos, BUSY_SEARCH_M);
+    const nearest = nearestBusy ? nearestBusy.dist : null;
     const traffic: Traffic =
       incident >= BUSY_WEIGHT_MIN ? "alta"
       : incident === 2 || (nearest != null && nearest <= BUSY_NEAR_M) ? "media"
@@ -423,9 +490,11 @@ export function detectCrossings(
       busyNearMeters: traffic !== "alta" && nearest != null ? Math.round(nearest) : undefined,
       roadClasses: Array.from(classes),
       roundabout: round || undefined,
+      // an unnamed crossing is labelled by the closest named street (within 120 m)
+      nearStreet: names.size === 0 ? nameIndex.nearest(pos, 120)?.payload : undefined,
     });
   }
 
   crossings.sort((a, b) => (a.distanceMeters ?? 0) - (b.distanceMeters ?? 0));
-  return dedupeNearby(crossings).slice(0, limit);
+  return mergeDuplicates(crossings, center).filter((c) => (c.distanceMeters ?? 0) <= radiusMeters).slice(0, limit);
 }

@@ -4,7 +4,7 @@
  * It never caches the app's scripts or data, so an update of the app can never be
  * "stuck" behind an old cached version. Bump VERSION only if this file's cache changes.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE = `sua-encruza-shell-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
 

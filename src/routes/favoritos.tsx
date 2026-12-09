@@ -7,6 +7,7 @@ import { TYPE_SHORT } from "@/lib/crossings";
 import { Trash2, Navigation, Heart } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/Logo";
+import { LoadingLogo } from "@/components/LoadingLogo";
 
 interface FavRow {
   id: string;
@@ -22,12 +23,12 @@ interface FavRow {
 export const Route = createFileRoute("/favoritos")({
   head: () => ({
     meta: [
+      { name: "twitter:card", content: "summary" },
+      { property: "og:type", content: "website" },
+      { property: "og:description", content: "Sua lista pessoal de encruzilhadas salvas." },
+      { property: "og:title", content: "Favoritos — Sua Encruza" },
       { title: "Favoritos — Sua Encruza" },
       { name: "description", content: "Sua lista pessoal de encruzilhadas salvas." },
-      { property: "og:title", content: "Favoritos — Sua Encruza" },
-      { property: "og:description", content: "Sua lista pessoal de encruzilhadas salvas." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: FavoritesPage,
@@ -41,10 +42,11 @@ function FavoritesPage() {
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const { data: u } = await supabase.auth.getUser();
+      // saved session (instant) instead of a network round trip
+      const { data: sess } = await supabase.auth.getSession();
       if (!active) return;
-      setAuthed(!!u.user);
-      if (!u.user) return;
+      setAuthed(!!sess.session?.user);
+      if (!sess.session?.user) return;
       const { data } = await supabase
         .from("favorites")
         .select("id, osm_node_id, name, address, crossing_type, latitude, longitude, created_at")
@@ -66,6 +68,13 @@ function FavoritesPage() {
     <AppShell>
       <ScreenHeader title="Favoritos" subtitle="Suas encruzilhadas salvas" />
       <div className="px-5 pt-4">
+        {(authed === null || (authed && items === null)) && (
+          <div className="py-16 grid place-items-center text-center">
+            <LoadingLogo size={88} label="Carregando favoritos" />
+            <p className="text-xs text-muted-foreground mt-3">Carregando seus favoritos…</p>
+          </div>
+        )}
+
         {authed === false && (
           <div className="rounded-2xl border border-border bg-card p-6 text-center">
             <div className="inline-flex"><Logo size={48} /></div>

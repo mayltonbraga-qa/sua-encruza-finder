@@ -5,6 +5,7 @@ import { AppShell } from "@/components/AppShell";
 import { CrossingMap } from "@/components/CrossingMap";
 import { PlaceSheet } from "@/components/PlaceSheet";
 import { Logo } from "@/components/Logo";
+import { LoadingLogo } from "@/components/LoadingLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findCrossings } from "@/lib/crossings.functions";
@@ -15,14 +16,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { recordSearch } from "@/lib/history";
 import { loadCenter, saveCenter } from "@/lib/last-center";
 import { SPLASH_MAX_MS, SPLASH_MIN_MS, splashDone } from "@/lib/splash";
+import { makeLatest } from "@/lib/latest";
+import { activeFilterCount, applyFilters, countByType, toggleType as toggleTypeIn } from "@/lib/filters";
+import { loadGoogleMaps } from "@/lib/google-maps";
 import { Search, Locate, Loader2, SlidersHorizontal, MapPin } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { property: "og:type", content: "website" },
       { title: "Sua Encruza — Encontre encruzilhadas perto de você" },
       { name: "description", content: "Localize encruzilhadas em cruz, em T e cruzamentos múltiplos próximos. Mapa, distância e Street View." },
       { property: "og:title", content: "Sua Encruza" },
@@ -54,6 +58,7 @@ const TYPE_OPTIONS: { label: string; value: CrossingType }[] = [
 ];
 
 function HomePage() {
+  useEffect(() => { loadGoogleMaps().catch(() => {}); }, []); // start downloading the map during the opening screen
   const [minElapsed, setMinElapsed] = useState(false);
   const [maxElapsed, setMaxElapsed] = useState(false);
   useEffect(() => {
@@ -66,7 +71,7 @@ function HomePage() {
   const [crossings, setCrossings] = useState<Crossing[]>([]);
   const [loading, setLoading] = useState(false);
   const [radius, setRadius] = useState<number>(DEFAULT_RADIUS);
-  const [activeTypes, setActiveTypes] = useState<Set<CrossingType>>(new Set(["cruz", "t", "multipla"]));
+  const [activeTypes, setActiveTypes] = useState<Set<CrossingType>>(new Set()); // empty = show every type
   const [onlyIsolated, setOnlyIsolated] = useState(false);
   const [selected, setSelected] = useState<Crossing | null>(null);
   const [query, setQuery] = useState("");
@@ -87,6 +92,7 @@ function HomePage() {
 
   const [locating, setLocating] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
+  const latestSearch = useRef(makeLatest());
 
   const locate = useCallback(() => {
     if (typeof window === "undefined") return;
@@ -195,6 +201,9 @@ function HomePage() {
   const search = useCallback(async (c?: { lat: number; lng: number } | null, announce = false) => {
     const point = c ?? center;
     if (!point) return;
+    // Several searches can overlap (each takes 5-13 s): only the newest may update the screen.
+    const mine = latestSearch.current.next();
+    const isLatest = () => latestSearch.current.isCurrent(mine);
     setLoading(true);
     try {
       // 1) our server (cached, keeps the user's IP away from Overpass)
@@ -214,6 +223,7 @@ function HomePage() {
           throw new Error(`Servidor: ${r.reason} || Direto: ${direct}`);
         }
       }
+      if (!isLatest()) return; // an older search finishing late
       setCrossings(data);
       if (data.length === 0) {
         toast.message("Nenhuma encruzilhada encontrada neste raio.");
@@ -223,12 +233,13 @@ function HomePage() {
         requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
       }
     } catch (e) {
+      if (!isLatest()) return;
       const reason = e instanceof Error ? e.message : "";
       toast.error("Erro ao consultar o mapa. Tente novamente em instantes.", {
         description: reason ? reason.slice(0, 450) : undefined,
       });
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   }, [center, radius, find]);
 
@@ -250,33 +261,26 @@ function HomePage() {
   };
 
   const visible = useMemo(
-    () => crossings.filter((c) => activeTypes.has(c.type) && (!onlyIsolated || c.isolated)),
+    () => applyFilters(crossings, { types: activeTypes, onlyIsolated }),
     [crossings, activeTypes, onlyIsolated],
   );
+  const typeCounts = useMemo(() => countByType(crossings, onlyIsolated), [crossings, onlyIsolated]);
 
   // How many filters differ from the defaults (shown on the Filtros button).
-  const activeFilters =
-    (activeTypes.size < TYPE_OPTIONS.length ? 1 : 0) + (onlyIsolated ? 1 : 0) + (radius !== DEFAULT_RADIUS ? 1 : 0);
+  const activeFilters = activeFilterCount({ types: activeTypes, onlyIsolated }, radius, DEFAULT_RADIUS);
 
   // The list shows 50 at a time (the counter above counts all of them).
   const [shown, setShown] = useState(50);
   useEffect(() => setShown(50), [crossings, activeTypes, onlyIsolated]);
 
-  const toggleType = (t: CrossingType) => {
-    setActiveTypes((s) => {
-      const n = new Set(s);
-      if (n.has(t)) n.delete(t); else n.add(t);
-      if (n.size === 0) n.add(t); // never empty
-      return n;
-    });
-  };
+  const toggleType = (t: CrossingType) => setActiveTypes((cur) => toggleTypeIn(cur, t));
 
   return (
     <AppShell>
       {!splashOut && (
         <div className="fixed inset-0 z-[100] bg-gradient-night grid place-items-center animate-in fade-in">
           <div className="flex flex-col items-center gap-4 animate-in zoom-in-95 duration-700">
-            <Logo size={88} />
+            <LoadingLogo size={160} label="Preparando o mapa" />
             <div className="text-center">
               <div className="font-display text-3xl text-gold">Sua Encruza</div>
               <div className="text-xs text-muted-foreground mt-1 italic">
@@ -412,31 +416,38 @@ function HomePage() {
       {/* Filters panel */}
       {filtersOpen && (
         <div className="px-4 py-3 border-y border-border bg-card/60 animate-in fade-in slide-in-from-top-2">
-          <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Tipo de encruzilhada</div>
+          <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Tipo de encruzilhada</div>
           <div className="flex flex-wrap gap-2 mb-3">
             {TYPE_OPTIONS.map((t) => {
               const on = activeTypes.has(t.value);
               return (
-                <button
+                <Button variant="outline" size="sm"
                   key={t.value}
+                  type="button"
+                  aria-pressed={on}
                   onClick={() => toggleType(t.value)}
-                  className={`text-xs px-3 py-1.5 rounded-full border transition ${on ? "bg-gold/15 border-gold/40 text-gold" : "border-border text-muted-foreground"}`}
+                  className={`text-xs px-3 py-1.5 rounded-full border transition ${on ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
                 >
-                  {t.label}
-                </button>
+                  {t.label} <span className="opacity-70">({typeCounts[t.value]})</span>
+                </Button>
               );
             })}
+            {activeTypes.size > 0 && (
+              <Button variant="outline" size="sm" type="button" onClick={() => setActiveTypes(new Set())} className="text-xs px-2 py-1.5 text-muted-foreground underline underline-offset-2">
+                Limpar
+              </Button>
+            )}
           </div>
           <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Raio de busca</div>
           <div className="flex gap-2 mb-3">
             {RADIUS_OPTIONS.map((o) => (
-              <button
+              <Button variant="outline" size="sm"
                 key={o.value}
                 onClick={() => setRadius(o.value)}
                 className={`text-xs px-3 py-1.5 rounded-full border transition ${radius === o.value ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
               >
                 {o.label}
-              </button>
+              </Button>
             ))}
           </div>
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -450,7 +461,13 @@ function HomePage() {
       <section className="px-4 pt-4">
         <div className="flex items-baseline justify-between">
           <h2 className="font-display text-xl text-gold">Encruzilhadas próximas</h2>
-          <span className="text-xs text-muted-foreground">{visible.length} {visible.length === 1 ? "ponto" : "pontos"}</span>
+          <span className="text-xs text-muted-foreground">
+            {loading && crossings.length > 0
+              ? "Atualizando…"
+              : visible.length === crossings.length
+                ? `${visible.length} ${visible.length === 1 ? "ponto" : "pontos"}`
+                : `${visible.length} de ${crossings.length} pontos`}
+          </span>
         </div>
         <div className="divider-gold my-3" />
 
@@ -474,7 +491,7 @@ function HomePage() {
           </p>
         )}
 
-        <ul ref={listRef} className="flex flex-col gap-2 scroll-mt-4">
+        <ul ref={listRef} aria-busy={loading} className={`flex flex-col gap-2 scroll-mt-4 transition-opacity ${loading && crossings.length > 0 ? "opacity-50" : ""}`}>
           {visible.slice(0, shown).map((c) => (
             <li key={c.id}>
               <button

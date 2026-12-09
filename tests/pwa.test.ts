@@ -67,12 +67,12 @@ function loadSW(opts: { networkDown: boolean; existingCaches?: string[] }) {
   {
     const sw = loadSW({ networkDown: false });
     await sw.fire("install");
-    check("sw install: stores only the offline page and activates at once", [[...(sw.store.get("sua-encruza-shell-v1") ?? [])], sw.log.includes("skipWaiting")], [["/offline.html"], true]);
+    check("sw install: stores only the offline page and activates at once", [[...(sw.store.get("sua-encruza-shell-v2") ?? [])], sw.log.includes("skipWaiting")], [["/offline.html"], true]);
   }
   {
-    const sw = loadSW({ networkDown: false, existingCaches: ["sua-encruza-shell-v0", "other-app-cache", "sua-encruza-shell-v1"] });
+    const sw = loadSW({ networkDown: false, existingCaches: ["sua-encruza-shell-v1", "other-app-cache", "sua-encruza-shell-v2"] });
     await sw.fire("activate");
-    check("sw activate: removes only OLD Sua Encruza caches", [...sw.store.keys()].sort(), ["other-app-cache", "sua-encruza-shell-v1"]);
+    check("sw activate: removes only OLD Sua Encruza caches", [...sw.store.keys()].sort(), ["other-app-cache", "sua-encruza-shell-v2"]);
   }
   {
     const sw = loadSW({ networkDown: false });
