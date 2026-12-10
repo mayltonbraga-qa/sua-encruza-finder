@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import logo from "@/assets/logo-512.webp.asset.json";
+import animation from "@/assets/loading-logo.mp4.asset.json";
 
 /**
  * "Loading" animation: the logo animation, looping and silent (like a GIF, but a small video:
- * ~200 KB instead of several MB). The still logo is shown first and whenever the video can't
+ * ~68 KB instead of several MB). The still logo is shown first and whenever the video can't
  * play (slow network, unsupported browser, or the user asked the phone for less motion).
  */
 export function LoadingLogo({ size = 144, label = "Carregando" }: { size?: number; label?: string }) {
@@ -19,7 +21,12 @@ export function LoadingLogo({ size = 144, label = "Carregando" }: { size?: numbe
     return () => mq.removeEventListener?.("change", fn);
   }, []);
 
-  const showVideo = !reduceMotion && !failed;
+  const [saveData, setSaveData] = useState(true);
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    setSaveData(connection?.saveData === true || connection?.effectiveType === "2g" || connection?.effectiveType === "slow-2g");
+  }, []);
+  const showVideo = !reduceMotion && !saveData && !failed;
 
   return (
     <div
@@ -29,7 +36,7 @@ export function LoadingLogo({ size = 144, label = "Carregando" }: { size?: numbe
       style={{ width: size, height: size }}
     >
       <img
-        src="/logo-512.png"
+        src={logo.url}
         alt=""
         width={size}
         height={size}
@@ -44,14 +51,13 @@ export function LoadingLogo({ size = 144, label = "Carregando" }: { size?: numbe
           loop
           muted
           playsInline
-          preload="auto"
+          preload="none"
           disablePictureInPicture
           onPlaying={() => setPlaying(true)}
           onError={() => setFailed(true)}
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${playing ? "opacity-100" : "opacity-0"}`}
         >
-          <source src="/loading.webm" type="video/webm" />
-          <source src="/loading.mp4" type="video/mp4" />
+          <source src={animation.url} type="video/mp4" />
         </video>
       )}
     </div>

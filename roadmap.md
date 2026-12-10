@@ -1,5 +1,7 @@
 # Tasks
 
+- [x] Replace supplied logo, favicon and launcher icons; verify silent 68 KB video playback and reduced-motion fallback on mobile.
+
 - [x] Execute and verify the crossing cache migration.
 - [x] Resolve existing preview compilation errors without replacing GitHub changes.
 - [x] Inspect the current checkout after the GitHub update notice; preserve received source files.
