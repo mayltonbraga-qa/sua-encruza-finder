@@ -27,10 +27,12 @@ export const Route = createFileRoute("/")({
     meta: [
       { name: "twitter:card", content: "summary" },
       { property: "og:type", content: "website" },
-      { title: "Sua Encruza — Encontre encruzilhadas perto de você" },
-      { name: "description", content: "Localize encruzilhadas em cruz, em T e cruzamentos múltiplos próximos. Mapa, distância e Street View." },
-      { property: "og:title", content: "Sua Encruza" },
-      { property: "og:description", content: "Encontre o caminho certo para sua caminhada espiritual." },
+      { title: "Sua Encruza — Encontre sua encruzilhada" },
+      { name: "description", content: "Procure a encruzilhada certa para sua oferenda, perto de você. Para Umbanda, Quimbanda e Candomblé. Tecnologia com muito axé. 🔱" },
+      { property: "og:title", content: "Sua Encruza — Encontre sua encruzilhada" },
+      { property: "og:description", content: "Procure a encruzilhada certa para sua oferenda, perto de você. Para Umbanda, Quimbanda e Candomblé. Tecnologia com muito axé. 🔱" },
+      { name: "twitter:title", content: "Sua Encruza — Encontre sua encruzilhada" },
+      { name: "twitter:description", content: "Procure a encruzilhada certa para sua oferenda, perto de você. Para Umbanda, Quimbanda e Candomblé. Tecnologia com muito axé. 🔱" },
     ],
   }),
   // Lets the profile screen reopen a past search: /?lat=..&lng=..&q=..
