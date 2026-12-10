@@ -1,6 +1,6 @@
 # QA — Sua Encruza Finder
 
-Testes de qualidade do site [Sua Encruza Finder](https://sua-encruza-finder.lovable.app), feitos para quem procura encruzilhadas em Mogi Guaçu, SP, para oferendas espirituais.
+Testes de qualidade do site [Sua Encruza Finder](https://suaencruza.lovable.app), feitos para quem procura encruzilhadas em Mogi Guaçu, SP, para oferendas espirituais.
 
 Os relatórios ficam versionados junto com o código, para que cada defeito possa ser rastreado até a versão testada.
 
@@ -10,9 +10,11 @@ Os relatórios ficam versionados junto com o código, para que cada defeito poss
 |------|--------|----------|
 | 08/12/2026 | Busca em Mogi Guaçu, SP; cadastro/login; comentário/avaliação; Favoritar e Compartilhar; mobile (~500 px) | **Não liberar sem corrigir o QA-01** (endereço inconsistente) |
 | 08/12/2026 | Reteste v0.9.0: QA-01 a QA-09; teste de mapa e Google Maps; busca pelos 3 endereços | **Não liberar** — QA-04 continua; novos N1, N2 e N3 (médios) |
+| 10/12/2026 | Usabilidade/UX sem login: rótulos, navegação, busca, filtros, mapa, abas; desktop e viewport estreita (~655 px) | **Corrigir os 3 altos (U1–U3)** — Filtros desconfigura o mapa, busca falha deixando resultado velho, primeira busca 30–40 s sem progresso |
 
 - Relatório completo: [relatorio-2026-12-08.md](./relatorio-2026-12-08.md)
 - Reteste completo: [relatorio-reteste-2026-12-08.md](./relatorio-reteste-2026-12-08.md)
+- Usabilidade/UX completa: [relatorio-usabilidade-2026-12-10.md](./relatorio-usabilidade-2026-12-10.md)
 
 ## Defeitos (resumo)
 
@@ -52,6 +54,35 @@ Cada defeito tem o detalhamento completo (passos para reproduzir e comportamento
 | N7 | Baixa | Novo — itens "via sem nome" e "Cruzamento sem nome" na lista |
 
 Textos prontos para as Issues dos novos defeitos: [issues-reteste-2026-12-08.md](./issues-reteste-2026-12-08.md).
+
+## Usabilidade/UX — 10/12/2026
+
+| ID | Severidade | Status |
+|----|-----------|--------|
+| QA-04 | Média | Não reproduzido nesta rodada |
+| N1 | Média | Corrigido — filtro por tipo filtra corretamente |
+| N2 | Média | Persiste (parcial) — virou U2 |
+| N3 | Média | Não reproduzido na busca; variante nova em U1 |
+| N5 | Baixa | Não reproduzido sem login |
+| N6 | Baixa | Não testável sem login |
+| N7 | Baixa | Persiste — virou U7 |
+| QA-08 | Baixa | Persiste em viewport estreita — virou U4 |
+| U1 | Alta | Novo — abrir "Filtros" desconfigura o mapa (zoom para o estado inteiro de SP) |
+| U2 | Alta | Novo — busca falha e deixa resultado velho na tela, com detalhe técnico no erro |
+| U3 | Alta | Novo — primeira busca leva 30–40 s sem indicação de progresso |
+| U4 | Média | Novo — selo "Edit with Lovable" sobrepõe a aba "Perfil" em viewport estreita |
+| U5 | Média | Novo — botão "PROCURAR ENCRUZA" engana e desfaz a paginação |
+| U6 | Média | Novo — filtro de tipo é perdido ao trocar de aba |
+| U7 | Média | Novo — muitos itens "via sem nome" |
+| U8 | Baixa | Novo — títulos truncados com "…" e "+1" sem explicação |
+| U9 | Baixa | Novo — Street View escurece/apaga ao rolar o detalhe |
+| U10 | Baixa | Novo — ícone de "limpar busca" parece sinal de proibido |
+| U11 | Baixa | Novo — botão flutuante "Localizar" sobrepõe texto de ajuda e duplica o botão central |
+| U12 | Baixa | Novo — flash "Carregando…" no botão de avaliação do detalhe |
+| U13 | Baixa | Novo — erros de grafia/inconsistência nos dados ("Rio Grando de Sul", "Itororo" vs "Itororó") |
+| U14 | Baixa | Novo — troca de aba mostra brevemente o conteúdo da aba anterior |
+
+Textos prontos para as Issues dos novos defeitos: [issues-usabilidade-2026-12-10.md](./issues-usabilidade-2026-12-10.md).
 
 ## Como testar de novo (reteste)
 

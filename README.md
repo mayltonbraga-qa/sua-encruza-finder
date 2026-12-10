@@ -42,7 +42,7 @@ Praticantes de Umbanda, Quimbanda, Candomblé e outras tradições espiritualist
 
 ## Acesse
 
-**App:** https://sua-encruza-finder.lovable.app
+**App:** https://suaencruza.lovable.app
 
 ## Qualidade (QA)
 
