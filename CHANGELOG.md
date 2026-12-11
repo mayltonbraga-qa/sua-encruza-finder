@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v0.10.0** (2026-12-08). Versões 0.x são de pré-lançamento.
+**Versão atual: v1.10.0** (2026-12-11). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v0.10.0)
+## Totais desde o começo (v0.1.0 → v1.10.0)
 
-- **62 alterações**: 33 defeitos corrigidos, 15 funcionalidades novas, 14 melhorias.
+- **68 alterações**: 33 defeitos corrigidos, 16 funcionalidades novas, 19 melhorias.
 - 6 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -23,7 +23,17 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 0.8.0 | 2026-12-08 | 3 | 0 | 1 | 4 |
 | 0.9.0 | 2026-12-08 | 2 | 1 | 0 | 3 |
 | 0.10.0 | 2026-12-08 | 9 | 2 | 2 | 13 |
-| **Total** | | **33** | **15** | **14** | **62** |
+| 1.10.0 | 2026-12-11 | 0 | 1 | 5 | 6 |
+| **Total** | | **33** | **16** | **19** | **68** |
+
+## v1.10.0 — 2026-12-11 — Primeira versão em produção
+
+- [Novo] Buscar por endereço direto no pedido de localização, sem precisar ativar o GPS
+- [Melhoria] Pedido de localização mais curto: logo no topo, uma frase só e apenas o link da política de privacidade
+- [Melhoria] Botão de permitir localização em vermelho, aviso de que o celular vai pedir permissão e logo animado enquanto procura
+- [Melhoria] Botão "Filtros" agora fica logo abaixo do título "Encruzilhadas próximas", mais fácil de achar
+- [Melhoria] Título e texto de compartilhamento do app atualizados
+- [Melhoria] Versão 1.10.0 marca a entrada em produção
 
 ## v0.10.0 — 2026-12-08 — Reteste de QA + novo logo e animação
 
