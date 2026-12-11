@@ -296,24 +296,12 @@ function HomePage() {
       {splashOut && geoConsent === "pending" && !fromUrl && (
         <div className="fixed inset-0 z-[90] bg-background/85 backdrop-blur-sm grid place-items-center px-6 animate-in fade-in">
           <div className="w-full max-w-sm rounded-2xl border border-gold/30 bg-card shadow-altar p-6 animate-in zoom-in-95">
-            <div className="mx-auto h-14 w-14 rounded-full grid place-items-center bg-gold/10 border border-gold/40 text-gold mb-4">
-              <MapPin className="h-7 w-7" />
-            </div>
-            <h2 className="font-display text-2xl text-gold text-center">Permitir sua localização</h2>
-            <p className="text-sm text-muted-foreground mt-3 text-center leading-relaxed">
-              Para encontrar encruzilhadas próximas de você — em cruz, em T ou de múltiplas vias — precisamos acessar a sua localização atual.
+            <div className="mx-auto mb-4 w-fit"><Logo size={88} /></div>
+            <h2 className="font-display text-2xl text-gold text-center">Ative sua localização</h2>
+            <p className="text-sm text-muted-foreground mt-2 text-center leading-relaxed">
+              Procure o local ideal para sua oferenda, perto de você.
             </p>
-            <ul className="text-xs text-muted-foreground mt-4 space-y-1.5">
-              <li>• Usada para centralizar o mapa e procurar encruzilhadas perto de você.</li>
-              <li>• Não guardamos sua posição exata: para acelerar as buscas, mantemos só uma área aproximada (~300 m), sem ligação com você.</li>
-              <li>• A última posição usada fica salva só no seu aparelho, para abrir o mapa no lugar certo.</li>
-              <li>• O mapa e o Street View são do Google, que recebe o endereço de IP do seu aparelho.</li>
-              <li>• Você pode revogar a permissão a qualquer momento.</li>
-            </ul>
-            <Link to="/privacidade" className="block text-center text-xs text-muted-foreground underline underline-offset-2 mt-3">
-              Política de privacidade
-            </Link>
-            <div className="flex flex-col gap-2 mt-6">
+            <div className="flex flex-col gap-2 mt-5">
               <Button onClick={locate} className="h-11 bg-primary hover:bg-primary/90 text-primary-foreground">
                 <MapPin className="h-4 w-4 mr-2" /> Permitir localização
               </Button>
@@ -321,6 +309,9 @@ function HomePage() {
                 Agora não
               </Button>
             </div>
+            <Link to="/privacidade" className="block text-center text-xs text-muted-foreground underline underline-offset-2 mt-2">
+              Política de privacidade
+            </Link>
           </div>
         </div>
       )}
