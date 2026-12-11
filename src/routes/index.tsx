@@ -384,21 +384,6 @@ function HomePage() {
             {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Locate className="h-4 w-4" />}
             <span className="text-xs font-medium">{locating ? "Localizando…" : "Localizar"}</span>
           </Button>
-          <Button
-            onClick={() => setFiltersOpen((v) => !v)}
-            aria-label="Filtros"
-            aria-expanded={filtersOpen}
-            title="Filtros"
-            className="h-11 rounded-full px-4 gap-2 bg-card border border-border text-foreground hover:bg-card/80 shadow-soft"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            <span className="text-xs font-medium">Filtros</span>
-            {activeFilters > 0 && (
-              <span className="grid place-items-center h-5 min-w-5 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold">
-                {activeFilters}
-              </span>
-            )}
-          </Button>
         </div>
 
         {loading && (
@@ -407,50 +392,6 @@ function HomePage() {
           </div>
         )}
       </div>
-
-      {/* Filters panel */}
-      {filtersOpen && (
-        <div className="px-4 py-3 border-y border-border bg-card/60 animate-in fade-in slide-in-from-top-2">
-          <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Tipo de encruzilhada</div>
-          <div className="flex flex-wrap gap-2 mb-3">
-            {TYPE_OPTIONS.map((t) => {
-              const on = activeTypes.has(t.value);
-              return (
-                <Button variant="outline" size="sm"
-                  key={t.value}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => toggleType(t.value)}
-                  className={`text-xs px-3 py-1.5 rounded-full border transition ${on ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
-                >
-                  {t.label} <span className="opacity-70">({typeCounts[t.value]})</span>
-                </Button>
-              );
-            })}
-            {activeTypes.size > 0 && (
-              <Button variant="outline" size="sm" type="button" onClick={() => setActiveTypes(new Set())} className="text-xs px-2 py-1.5 text-muted-foreground underline underline-offset-2">
-                Limpar
-              </Button>
-            )}
-          </div>
-          <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Raio de busca</div>
-          <div className="flex gap-2 mb-3">
-            {RADIUS_OPTIONS.map((o) => (
-              <Button variant="outline" size="sm"
-                key={o.value}
-                onClick={() => setRadius(o.value)}
-                className={`text-xs px-3 py-1.5 rounded-full border transition ${radius === o.value ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
-              >
-                {o.label}
-              </Button>
-            ))}
-          </div>
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <input type="checkbox" checked={onlyIsolated} onChange={(e) => setOnlyIsolated(e.target.checked)} className="accent-[var(--primary)]" />
-            Apenas locais com pouca movimentação
-          </label>
-        </div>
-      )}
 
       {/* List */}
       <section className="px-4 pt-4">
@@ -464,6 +405,70 @@ function HomePage() {
                 : `${visible.length} de ${crossings.length} pontos`}
           </span>
         </div>
+
+        {/* Filtros ficam aqui, logo abaixo do título, em vez de flutuar sobre o mapa */}
+        {center && (
+          <Button
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-label="Filtros"
+            aria-expanded={filtersOpen}
+            title="Filtros"
+            variant="outline"
+            className="mt-3 h-10 rounded-full px-4 gap-2 border-gold/40 text-foreground hover:border-gold/60"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            <span className="text-xs font-medium">Filtros</span>
+            {activeFilters > 0 && (
+              <span className="grid place-items-center h-5 min-w-5 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold">
+                {activeFilters}
+              </span>
+            )}
+          </Button>
+        )}
+
+        {filtersOpen && (
+          <div className="mt-3 rounded-xl border border-border bg-card/60 p-3 animate-in fade-in slide-in-from-top-2">
+            <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Tipo de encruzilhada</div>
+            <div className="flex flex-wrap gap-2 mb-3">
+              {TYPE_OPTIONS.map((t) => {
+                const on = activeTypes.has(t.value);
+                return (
+                  <Button variant="outline" size="sm"
+                    key={t.value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleType(t.value)}
+                    className={`text-xs px-3 py-1.5 rounded-full border transition ${on ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+                  >
+                    {t.label} <span className="opacity-70">({typeCounts[t.value]})</span>
+                  </Button>
+                );
+              })}
+              {activeTypes.size > 0 && (
+                <Button variant="outline" size="sm" type="button" onClick={() => setActiveTypes(new Set())} className="text-xs px-2 py-1.5 text-muted-foreground underline underline-offset-2">
+                  Limpar
+                </Button>
+              )}
+            </div>
+            <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Raio de busca</div>
+            <div className="flex gap-2 mb-3">
+              {RADIUS_OPTIONS.map((o) => (
+                <Button variant="outline" size="sm"
+                  key={o.value}
+                  onClick={() => setRadius(o.value)}
+                  className={`text-xs px-3 py-1.5 rounded-full border transition ${radius === o.value ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
+                >
+                  {o.label}
+                </Button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input type="checkbox" checked={onlyIsolated} onChange={(e) => setOnlyIsolated(e.target.checked)} className="accent-[var(--primary)]" />
+              Apenas locais com pouca movimentação
+            </label>
+          </div>
+        )}
+
         <div className="divider-gold my-3" />
 
         <Button
