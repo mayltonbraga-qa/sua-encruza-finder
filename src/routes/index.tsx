@@ -301,12 +301,13 @@ function HomePage() {
             <p className="text-sm text-muted-foreground mt-2 text-center leading-relaxed">
               Procure o local ideal para sua oferenda, perto de você.
             </p>
+            <p className="text-xs text-muted-foreground/80 mt-2 text-center">Seu celular vai pedir permissão em seguida.</p>
             <div className="flex flex-col gap-2 mt-5">
-              <Button onClick={locate} className="h-11 bg-primary hover:bg-primary/90 text-primary-foreground">
+              <Button onClick={locate} className="h-12 bg-brand hover:bg-brand/90 text-brand-foreground font-semibold">
                 <MapPin className="h-4 w-4 mr-2" /> Permitir localização
               </Button>
-              <Button onClick={skipGeo} variant="ghost" className="h-10 text-muted-foreground hover:text-foreground">
-                Agora não
+              <Button onClick={() => { skipGeo(); setTimeout(() => document.getElementById("address-search")?.focus(), 50); }} variant="ghost" className="h-10 text-muted-foreground hover:text-foreground">
+                <Search className="h-4 w-4 mr-2" /> Buscar por endereço
               </Button>
             </div>
             <Link to="/privacidade" className="block text-center text-xs text-muted-foreground underline underline-offset-2 mt-2">
@@ -331,7 +332,7 @@ function HomePage() {
             <div className="max-w-xs pt-16">
               {locating ? (
                 <>
-                  <Loader2 className="h-8 w-8 mx-auto animate-spin text-gold" />
+                  <LoadingLogo size={96} label="Localizando você" />
                   <p className="mt-3 text-sm text-muted-foreground">Localizando você…</p>
                 </>
               ) : (
@@ -357,6 +358,7 @@ function HomePage() {
           <div className="flex items-center gap-2 rounded-2xl bg-card/95 backdrop-blur-md border border-border shadow-soft px-2 py-1.5">
             <Logo size={28} />
             <Input
+              id="address-search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") onSearchAddress(); }}
@@ -467,7 +469,7 @@ function HomePage() {
         <Button
           onClick={() => search(undefined, true)}
           disabled={loading || !center}
-          className="w-full mb-3 h-14 text-base font-semibold tracking-wide uppercase bg-primary hover:bg-primary/90 text-primary-foreground shadow-altar"
+          className="w-full mb-3 h-14 text-base font-semibold tracking-wide uppercase bg-brand hover:bg-brand/90 text-brand-foreground shadow-altar"
         >
           {loading ? (
             <><Loader2 className="h-5 w-5 mr-2 animate-spin" /> Procurando…</>
