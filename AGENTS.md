@@ -24,3 +24,4 @@
 - Keep crossing merge rules, filter semantics, latest-request ordering, area retries and compass calculations in pure shared helpers so race conditions and duplicate results can be tested independently.
 - Keep loading animation and Street View in dedicated components with reduced-motion, failure and missing-imagery states so loading never hides a usable fallback.
 - Serve optimized logos and silent loading video through asset pointers; keep local PNG launcher icons, and skip video for reduced-motion/data-saving connections so waiting screens stay lightweight.
+- Emit city-search analytics only after the latest successful crossing request, using structured city/state/country fields and never queries or coordinates; keep extraction pure so privacy rules remain testable.

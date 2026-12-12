@@ -1,5 +1,7 @@
 # Tasks
 
+- [x] Register aggregated city-search tracking; validate the event schema, privacy extraction tests and real browser checks for address, device-position and repeated searches without login. Published collection begins after publication; past searches cannot be reconstructed from this event.
+
 - [x] Replace supplied logo, favicon and launcher icons; verify silent 68 KB video playback and reduced-motion fallback on mobile.
 
 - [x] Execute and verify the crossing cache migration.

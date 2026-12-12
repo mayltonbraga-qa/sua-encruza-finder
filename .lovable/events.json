@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "events": {
+    "project.crossing_city_searched": {
+      "event_schema_version": 1,
+      "description": "Uma consulta de encruzilhadas foi concluída em uma cidade identificada, incluindo consultas sem resultados.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "country": {
+            "maxLength": 2,
+            "type": "string"
+          },
+          "state": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "city",
+          "state",
+          "country"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}

@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { findCrossings } from "@/lib/crossings.functions";
 import { fetchCrossings } from "@/lib/overpass";
 import { formatDistance, formatFound, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
-import { geocode } from "@/lib/geocode.functions";
+import { geocode, reverseGeocode } from "@/lib/geocode.functions";
+import type { parseSearchCity } from "@/lib/geocode-utils";
 import { supabase } from "@/integrations/supabase/client";
 import { recordSearch } from "@/lib/history";
 import { loadCenter, saveCenter } from "@/lib/last-center";
@@ -90,7 +91,9 @@ function HomePage() {
   // The opening screen ends when the map is ready (0.6 s at least, 2.5 s at most), not after a fixed 1.4 s.
   const splashOut = splashDone({ minElapsed, maxElapsed, hasCenter: center !== null, geoConsent });
   const geo = useServerFn(geocode);
+  const reverse = useServerFn(reverseGeocode);
   const find = useServerFn(findCrossings);
+  const searchCity = useRef<{ lat: number; lng: number; municipality: ReturnType<typeof parseSearchCity> } | null>(null);
 
   const [locating, setLocating] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
@@ -227,6 +230,22 @@ function HomePage() {
       }
       if (!isLatest()) return; // an older search finishing late
       setCrossings(data);
+      // Count completed searches without delaying results or exposing the address/position.
+      void (async () => {
+        try {
+          const cached = searchCity.current;
+          const municipality = cached?.lat === point.lat && cached.lng === point.lng
+            ? cached.municipality
+            : (await reverse({ data: point })).municipality;
+          if (!isLatest() || !municipality) return;
+          searchCity.current = { ...point, municipality };
+          window.__lovableEvents?.track?.("project.crossing_city_searched", {
+            city: municipality.city,
+            state: municipality.state,
+            country: municipality.country,
+          });
+        } catch { /* Analytics must never interrupt a usable search. */ }
+      })();
       if (data.length === 0) {
         toast.message("Nenhuma encruzilhada encontrada neste raio.");
       } else if (announce) {
@@ -243,7 +262,7 @@ function HomePage() {
     } finally {
       if (isLatest()) setLoading(false);
     }
-  }, [center, radius, find]);
+  }, [center, radius, find, reverse]);
 
   // Auto-search when center first set or radius changes
   useEffect(() => { if (center) search(center); }, [center, radius]);
@@ -254,6 +273,7 @@ function HomePage() {
     try {
       const r = await geo({ data: { q: query } });
       if (r.lat == null || r.lng == null) { toast.error("Endereço não encontrado"); return; }
+      searchCity.current = r.municipality ? { lat: r.lat, lng: r.lng, municipality: r.municipality } : null;
       setCenter({ lat: r.lat, lng: r.lng });
       saveCenter(window.localStorage, { lat: r.lat, lng: r.lng });
       void recordSearch(supabase, { query: r.formatted ?? query, lat: r.lat, lng: r.lng });
