@@ -196,7 +196,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
             }}
           >
             <Button className="w-full min-w-0 flex-col gap-1 bg-gradient-gold text-gold-foreground hover:opacity-90 h-14 px-1 text-[11px] font-medium">
-              <Navigation className="h-4 w-4" /> Traçar rota
+              <Navigation className="h-4 w-4" /> Como chegar
             </Button>
           </a>
             <Button variant="outline" onClick={toggleFavorite} disabled={busy} className="h-14 min-w-0 flex-col gap-1 border-border px-1 text-[11px]">

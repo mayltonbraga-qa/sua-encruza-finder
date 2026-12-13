@@ -4,7 +4,7 @@
 - [x] Run all 17 standalone test scripts (222 assertions), real search, compact PlaceSheet at 320/375/1280 px, route activation, consent interruption and Instagram instructions/copy action. Google Maps remains unauthorized on localhost; real in-app-browser GPS requires a phone.
 - [x] Commit the verified update for GitHub synchronization.
 
-- [x] Confirm “Traçar rota” opens the existing Google Maps route; group it below estimated traffic with Favorite and Share without changing navigation or measurement.
+- [x] Confirm “Como chegar” opens the existing Google Maps route; group it below estimated traffic with Favorite and Share without changing navigation or measurement.
 - [x] Compact crossing streets and comments into initially closed sections with counts; remove traffic explanation copy. Verified at 320, 375 and 1280 px, with fixture comments, unchanged form state, guest favorite prompt, clipboard sharing and route activation. Signed-in saving and Google imagery were not exercised.
 
 - [x] Validate route-opening measurement for pointer and keyboard activation, including absent/failed analytics; preserve native navigation and send no destination data. Keep the browser regression in tests/route-tracking.browser.py.
