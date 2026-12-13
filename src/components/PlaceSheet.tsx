@@ -12,9 +12,9 @@ import { Heart, Navigation, Share2, MapPin, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
 const TRAFFIC_CLASS: Record<Traffic, string> = {
-  baixa: "text-success",
-  media: "text-warning",
-  alta: "text-destructive",
+  baixa: "text-success-fg",
+  media: "text-warning-fg",
+  alta: "text-danger-fg",
 };
 
 interface Props {

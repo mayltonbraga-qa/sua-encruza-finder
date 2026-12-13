@@ -28,6 +28,9 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
+  --color-warning-fg: var(--warning-fg);
+  --color-success-fg: var(--success-fg);
+  --color-danger-fg: var(--danger-fg);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -75,7 +78,12 @@
   --secondary-foreground: var(--text);
   --muted: var(--surface);
   /* a bit darker than --accent so small text keeps readable contrast */
-  --muted-foreground: color-mix(in oklab, var(--text) 62%, var(--background));
+  /* explicit values, checked for 4.5:1 on both the page and the card (see tests/round5.test.ts) */
+  --muted-foreground: #625F5B;
+  /* colors for small TEXT (darker than the palette colors, which stay for icons and fills) */
+  --warning-fg: #9E5704;
+  --success-fg: #107937;
+  --danger-fg: #CA2323;
   --accent-foreground: var(--text);
   --destructive: var(--error);
   --destructive-foreground: #FFFFFF;
@@ -105,6 +113,10 @@
 
     --primary-foreground: #161615;
     --destructive-foreground: #161615;
+    --muted-foreground: #A7A29F;
+    --warning-fg: var(--warning);
+    --success-fg: var(--success);
+    --danger-fg: var(--error);
   }
 }
 

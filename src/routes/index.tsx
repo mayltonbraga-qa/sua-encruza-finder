@@ -6,6 +6,10 @@ import { CrossingMap } from "@/components/CrossingMap";
 import { PlaceSheet } from "@/components/PlaceSheet";
 import { Logo } from "@/components/Logo";
 import { LoadingLogo } from "@/components/LoadingLogo";
+import { InAppBrowserBanner } from "@/components/InAppBrowserBanner";
+import { GEO_ATTEMPTS, describeGeoProblem, requestPosition, type GeoProblem } from "@/lib/geolocate";
+import { detectInAppBrowser } from "@/lib/inapp-browser";
+import { SHARE_IMAGE } from "@/lib/site";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findCrossings } from "@/lib/crossings.functions";
@@ -26,8 +30,13 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: SHARE_IMAGE },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "Sua Encruza — Encontre sua encruzilhada, com dois tridentes cruzados" },
+      { name: "twitter:image", content: SHARE_IMAGE },
       { title: "Sua Encruza — Encontre sua encruzilhada" },
       { name: "description", content: "Procure a encruzilhada certa para sua oferenda, perto de você. Para Umbanda, Quimbanda e Candomblé. Tecnologia com muito axé. 🔱" },
       { property: "og:title", content: "Sua Encruza — Encontre sua encruzilhada" },
@@ -96,91 +105,101 @@ function HomePage() {
   const searchCity = useRef<{ lat: number; lng: number; municipality: ReturnType<typeof parseSearchCity> } | null>(null);
 
   const [locating, setLocating] = useState(false);
+  // Why we have no position (shown as a permanent message, not a toast that disappears).
+  const [geoProblem, setGeoProblem] = useState<GeoProblem | null>(null);
+  // The user gave up waiting / it failed: do not put the permission prompt back in front of the map.
+  const [geoGaveUp, setGeoGaveUp] = useState(false);
+  const cancelLocate = useRef<(() => void) | null>(null);
+  const locateToast = useRef<string | number | undefined>(undefined);
+  const [inApp, setInApp] = useState<string | null>(null);
+  useEffect(() => { setInApp(detectInAppBrowser(navigator.userAgent)); }, []);
   const listRef = useRef<HTMLUListElement>(null);
   const latestSearch = useRef(makeLatest());
 
   const locate = useCallback(() => {
     if (typeof window === "undefined") return;
+    cancelLocate.current?.(); // never two requests at once
+    setGeoProblem(null);
+    setGeoGaveUp(false);
     if (!("geolocation" in navigator)) {
+      setGeoProblem("unsupported");
       toast.error("Geolocalização indisponível neste navegador");
       setCenter((c) => c ?? loadCenter(window.localStorage));
       return;
     }
     if (!window.isSecureContext) {
+      setGeoProblem("insecure");
       toast.error("Acesso à localização exige HTTPS");
       setCenter((c) => c ?? loadCenter(window.localStorage));
       return;
     }
 
-    // Escalating attempts: each tries longer/looser settings.
-    // [enableHighAccuracy, timeoutMs, maximumAgeMs, label]
-    const attempts: Array<{ opts: PositionOptions; label: string }> = [
-      { opts: { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }, label: "alta precisão" },
-      { opts: { enableHighAccuracy: false, timeout: 12000, maximumAge: 30000 }, label: "precisão padrão" },
-      { opts: { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 }, label: "qualquer posição recente" },
-      { opts: { enableHighAccuracy: false, timeout: 30000, maximumAge: 1800000 }, label: "última posição conhecida" },
-    ];
-
     setLocating(true);
-    const toastId = toast.loading("Localizando você…", {
-      description: `Tentativa 1 de ${attempts.length} (${attempts[0].label})`,
+    const toastId = toast.loading("Localizando você…", { description: "Procurando sua posição" });
+    locateToast.current = toastId;
+
+    // Up to ~22 s in total, even if the browser never answers (Instagram/Facebook/TikTok browsers
+    // often never answer). The old code could wait 70 s with no way out.
+    cancelLocate.current = requestPosition({
+      geolocation: navigator.geolocation,
+      onAttempt: (i, total, label) => {
+        toast.loading("Localizando você…", { id: toastId, description: `Tentativa ${i + 1} de ${total} (${label})` });
+      },
+      onSuccess: (p, i) => {
+        cancelLocate.current = null;
+        setLocating(false);
+        setGeoProblem(null);
+        setCenter({ lat: p.coords.latitude, lng: p.coords.longitude });
+        saveCenter(window.localStorage, { lat: p.coords.latitude, lng: p.coords.longitude });
+        window.localStorage.setItem("se.geoConsent", "granted");
+        setGeoConsent("granted");
+        toast.success("Localização obtida", {
+          id: toastId,
+          description: `Precisão ~${Math.round(p.coords.accuracy)} m (${GEO_ATTEMPTS[i].label})`,
+        });
+      },
+      onDenied: () => {
+        cancelLocate.current = null;
+        setLocating(false);
+        setGeoProblem("denied");
+        setGeoGaveUp(true);
+        toast.error("Permissão de localização negada", {
+          id: toastId,
+          description: "Ative no cadeado ao lado do endereço e tente novamente.",
+        });
+        window.localStorage.setItem("se.geoConsent", "denied");
+        setGeoConsent("denied");
+        setCenter((c) => c ?? loadCenter(window.localStorage));
+      },
+      onFail: (reason) => {
+        // We do NOT fall back to an IP lookup: that would send the IP to a third party without consent.
+        cancelLocate.current = null;
+        setLocating(false);
+        setGeoProblem(reason);
+        setGeoGaveUp(true);
+        toast.message("Não conseguimos sua localização", {
+          id: toastId,
+          description: "Digite uma cidade ou bairro na busca.",
+        });
+        setCenter((c) => c ?? loadCenter(window.localStorage));
+      },
     });
-
-    const onSuccess = (p: GeolocationPosition, attemptIdx: number) => {
-      setLocating(false);
-      setCenter({ lat: p.coords.latitude, lng: p.coords.longitude });
-      saveCenter(window.localStorage, { lat: p.coords.latitude, lng: p.coords.longitude });
-      window.localStorage.setItem("se.geoConsent", "granted");
-      setGeoConsent("granted");
-      const acc = Math.round(p.coords.accuracy);
-      toast.success("Localização obtida", {
-        id: toastId,
-        description: `Precisão ~${acc} m (${attempts[attemptIdx].label})`,
-      });
-    };
-
-    const tryNext = (i: number) => {
-      const { opts, label } = attempts[i];
-      toast.loading("Localizando você…", {
-        id: toastId,
-        description: `Tentativa ${i + 1} de ${attempts.length} (${label})`,
-      });
-      navigator.geolocation.getCurrentPosition(
-        (p) => onSuccess(p, i),
-        async (err) => {
-          if (err.code === err.PERMISSION_DENIED) {
-            setLocating(false);
-            toast.error("Permissão de localização negada", {
-              id: toastId,
-              description: "Ative no cadeado ao lado do endereço e tente novamente.",
-            });
-            window.localStorage.setItem("se.geoConsent", "denied");
-            setGeoConsent("denied");
-            setCenter((c) => c ?? loadCenter(window.localStorage));
-            return;
-          }
-          if (i + 1 < attempts.length) {
-            tryNext(i + 1);
-            return;
-          }
-          // All GPS attempts failed. We do NOT fall back to an IP lookup: that would send
-          // the user's IP to a third party without consent.
-          setLocating(false);
-          toast.message("Não conseguimos sua localização", {
-            id: toastId,
-            description: "Digite um endereço ou bairro na busca, ou toque no alvo para tentar de novo.",
-          });
-          setCenter((c) => c ?? loadCenter(window.localStorage));
-        },
-        opts,
-      );
-    };
-
-    tryNext(0);
   }, []);
 
+  // "Digitar o endereço": stop waiting for the GPS and go to the search box.
+  const typeInstead = useCallback(() => {
+    cancelLocate.current?.();
+    cancelLocate.current = null;
+    if (locateToast.current != null) toast.dismiss(locateToast.current);
+    setLocating(false);
+    setGeoGaveUp(true);
+    setTimeout(() => document.getElementById("address-search")?.focus(), 50);
+  }, []);
 
   const skipGeo = useCallback(() => {
+    cancelLocate.current?.();
+    cancelLocate.current = null;
+    setLocating(false);
     window.localStorage.setItem("se.geoConsent", "denied");
     setGeoConsent("denied");
     setCenter((c) => c ?? loadCenter(window.localStorage));
@@ -288,6 +307,8 @@ function HomePage() {
   );
   const typeCounts = useMemo(() => countByType(crossings, onlyIsolated), [crossings, onlyIsolated]);
 
+  const geoMessage = geoProblem ? describeGeoProblem(geoProblem, inApp) : null;
+
   // How many filters differ from the defaults (shown on the Filtros button).
   const activeFilters = activeFilterCount({ types: activeTypes, onlyIsolated }, radius, DEFAULT_RADIUS);
 
@@ -299,6 +320,8 @@ function HomePage() {
 
   return (
     <AppShell>
+      <h1 className="sr-only">Sua Encruza: encontre encruzilhadas perto de você</h1>
+      <InAppBrowserBanner />
       {!splashOut && (
         <div className="fixed inset-0 z-[100] bg-gradient-night grid place-items-center animate-in fade-in">
           <div className="flex flex-col items-center gap-4 animate-in zoom-in-95 duration-700">
@@ -313,7 +336,7 @@ function HomePage() {
         </div>
       )}
 
-      {splashOut && geoConsent === "pending" && !fromUrl && (
+      {splashOut && geoConsent === "pending" && !fromUrl && !locating && !geoGaveUp && (
         <div className="fixed inset-0 z-[90] bg-background/85 backdrop-blur-sm grid place-items-center px-6 animate-in fade-in">
           <div className="w-full max-w-sm rounded-2xl border border-gold/30 bg-card shadow-altar p-6 animate-in zoom-in-95">
             <div className="mx-auto mb-4 w-fit"><Logo size={88} /></div>
@@ -354,6 +377,26 @@ function HomePage() {
                 <>
                   <LoadingLogo size={96} label="Localizando você" />
                   <p className="mt-3 text-sm text-muted-foreground">Localizando você…</p>
+                  <p className="mt-2 text-xs text-muted-foreground">Demorando? Você pode digitar sua cidade ou bairro.</p>
+                  <Button onClick={typeInstead} variant="outline" className="mt-3">
+                    <Search className="h-4 w-4 mr-2" /> Digitar o endereço
+                  </Button>
+                </>
+              ) : geoMessage ? (
+                <>
+                  <div className="mx-auto h-14 w-14 rounded-full grid place-items-center bg-gold/10 border border-gold/40 text-gold">
+                    <MapPin className="h-7 w-7" />
+                  </div>
+                  <h2 className="font-display text-xl text-gold mt-4">{geoMessage.title}</h2>
+                  <p className="mt-2 text-sm text-muted-foreground leading-relaxed">{geoMessage.body}</p>
+                  {geoMessage.canRetry && (
+                    <Button onClick={locate} className="mt-4 bg-primary text-primary-foreground hover:bg-primary/90">
+                      <Locate className="h-4 w-4 mr-2" /> Tentar de novo
+                    </Button>
+                  )}
+                  <Button onClick={typeInstead} variant="ghost" className="mt-2 text-muted-foreground">
+                    <Search className="h-4 w-4 mr-2" /> Digitar o endereço
+                  </Button>
                 </>
               ) : (
                 <>

@@ -1,13 +1,13 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.10.0** (2026-12-11). Versão em produção.
+**Versão atual: v1.10.1** (2026-12-12). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.10.0)
+## Totais desde o começo (v0.1.0 → v1.10.1)
 
-- **68 alterações**: 33 defeitos corrigidos, 16 funcionalidades novas, 19 melhorias.
-- 6 pendências conhecidas (abaixo).
+- **76 alterações**: 37 defeitos corrigidos, 18 funcionalidades novas, 21 melhorias.
+- 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
 |---|---|---|---|---|---|
@@ -24,7 +24,19 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 0.9.0 | 2026-12-08 | 2 | 1 | 0 | 3 |
 | 0.10.0 | 2026-12-08 | 9 | 2 | 2 | 13 |
 | 1.10.0 | 2026-12-11 | 0 | 1 | 5 | 6 |
-| **Total** | | **33** | **16** | **19** | **68** |
+| 1.10.1 | 2026-12-12 | 4 | 2 | 2 | 8 |
+| **Total** | | **37** | **18** | **21** | **76** |
+
+## v1.10.1 — 2026-12-12 — Localização no Instagram e compartilhamento
+
+- [Defeito] A localização podia ficar até 70 s "Localizando…" sem nenhum erro quando o link era aberto no navegador do Instagram, Facebook ou TikTok (eles nunca respondem ao pedido); agora há um limite de cerca de 22 s que vale mesmo se o navegador nunca responder
+- [Novo] Aviso quando o app abre dentro do Instagram, Facebook, Messenger, TikTok, Snapchat, LinkedIn ou Line: explica como abrir no Chrome ou no Safari e tem o botão "Copiar link"
+- [Defeito] O pedido de permissão de localização continuava na frente da tela durante a espera e voltava depois de uma falha, escondendo o progresso e a busca; agora some enquanto procura e não reaparece
+- [Melhoria] Sem localização, a tela mostra uma mensagem fixa com o motivo e o botão "Digitar o endereço", em vez de um aviso que some em poucos segundos
+- [Defeito] A prévia do link no WhatsApp e em outros apps saía sem imagem; agora mostra o logo, o nome e o slogan (imagem 1200×630) em cartão grande, mantendo o título e o texto novos
+- [Defeito] Contraste no modo claro: "Baixo", "Médio" e "Alto" (3,0 a 3,1:1) e o cinza secundário sobre cartões (4,3:1) ficavam abaixo do mínimo de 4,5:1; agora todos passam, nos dois temas
+- [Melhoria] A página inicial ganha um título principal (h1) para leitores de tela e buscadores
+- [Novo] Roteiro de teste de usabilidade para o QA (16 tarefas, notas de facilidade, escala SUS e critérios de gravidade), em docs/
 
 ## v1.10.0 — 2026-12-11 — Primeira versão em produção
 
@@ -142,3 +154,4 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 - Definir o e-mail de contato e revisar a política de privacidade (rascunho)
 - Retestar no navegador real: N3 (mapa plano após buscar endereço) e QA-01 (Street View sem rótulo de endereço), que não pude reproduzir nem ver funcionando aqui
 - Limite do Overpass público: com muitos usuários, precisa de cache próprio ou dados próprios
+- Retestar a localização dentro do Instagram, Facebook e TikTok em celular real: não pude abrir esses navegadores aqui
