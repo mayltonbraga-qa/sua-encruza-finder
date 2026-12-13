@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Flag, Star, Trash2 } from "lucide-react";
+import { ChevronDown, Flag, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -151,10 +151,16 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
   }
 
   const { count, average } = summarize(rows);
+  const commentCount = rows.filter((r) => r.comment?.trim()).length;
   const comments = rows.filter((r) => r.comment && r.id !== mine?.id).slice(0, 5);
 
   return (
-    <div className="px-5 mt-5">
+    <details className="group mx-5 mt-5 rounded-lg border border-border bg-secondary/40">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+        <span>Comentários ({commentCount})</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="px-3 pb-3">
       <div className="flex items-center justify-between mb-2">
         <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Avaliações</div>
         {average != null && (
@@ -241,6 +247,7 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
           ))}
         </ul>
       )}
-    </div>
+      </div>
+    </details>
   );
 }

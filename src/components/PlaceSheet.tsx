@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { RatingSection } from "@/components/RatingSection";
 import { StreetViewPanel } from "@/components/StreetViewPanel";
 import { resolveArea } from "@/lib/area-cache";
-import { Heart, Navigation, Share2, MapPin } from "lucide-react";
+import { Heart, Navigation, Share2, MapPin, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
 const TRAFFIC_CLASS: Record<Traffic, string> = {
@@ -182,30 +182,44 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Movimento estimado</div>
             <div className="text-sm">
               <span className={`font-medium ${TRAFFIC_CLASS[crossing.traffic]}`}>{TRAFFIC_LABEL[crossing.traffic]}</span>
-              {crossing.busyNearMeters != null && (
-                <span className="text-muted-foreground"> · via movimentada a ~{crossing.busyNearMeters} m</span>
-              )}
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1">
-              Estimativa pelo tipo das vias no mapa; não é contagem real de tráfego.
-            </p>
-            {crossing.traffic === "baixa" && (
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Lugares com pouco movimento podem ser isolados: prefira ir acompanhado e evite a noite.
-              </p>
-            )}
           </div>
         )}
 
+        <div className="px-5 mt-3 grid grid-cols-3 gap-2" aria-label="Ações da encruzilhada">
+          <a href={routeUrl} target="_blank" rel="noopener noreferrer" className="min-w-0" aria-label="Abrir rota no Google Maps" title="Abrir rota no Google Maps"
+            onClick={(event) => {
+              if (event.defaultPrevented) return;
+              try {
+                window.__lovableEvents?.track?.("project.crossing_route_opened", {});
+              } catch { /* Measurement must never prevent opening Google Maps. */ }
+            }}
+          >
+            <Button className="w-full min-w-0 flex-col gap-1 bg-gradient-gold text-gold-foreground hover:opacity-90 h-14 px-1 text-[11px] font-medium">
+              <Navigation className="h-4 w-4" /> Visualizar
+            </Button>
+          </a>
+            <Button variant="outline" onClick={toggleFavorite} disabled={busy} className="h-14 min-w-0 flex-col gap-1 border-border px-1 text-[11px]">
+              <Heart className={`h-4 w-4 ${favId ? "fill-current text-gold" : ""}`} />
+              {favId ? "Salvo" : "Favoritar"}
+            </Button>
+            <Button variant="outline" onClick={share} className="h-14 min-w-0 flex-col gap-1 border-border px-1 text-[11px]">
+              <Share2 className="h-4 w-4" /> Compartilhar
+            </Button>
+        </div>
+
         {crossing.streets.length > 0 && (
-          <div className="px-5 mt-4">
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Vias que se cruzam</div>
-            <div className="flex flex-wrap gap-1.5">
+          <details key={crossing.id} className="group mx-5 mt-4 rounded-lg border border-border bg-secondary/40">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-3 text-xs font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
+              Vias que se cruzam ({crossing.streets.length})
+              <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="flex flex-wrap gap-1.5 px-3 pb-3">
               {crossing.streets.map((s) => (
                 <span key={s} className="text-xs rounded-md border border-border bg-secondary px-2 py-1">{s}</span>
               ))}
             </div>
-          </div>
+          </details>
         )}
 
         <div className="px-5 mt-4">
@@ -218,31 +232,9 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
           </p>
         </div>
 
-        <RatingSection osmNodeId={crossing.id} />
+        <RatingSection key={crossing.id} osmNodeId={crossing.id} />
 
-        <div className="px-5 pt-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] flex flex-col gap-2">
-          <a href={routeUrl} target="_blank" rel="noopener noreferrer" className="w-full"
-            onClick={(event) => {
-              if (event.defaultPrevented) return;
-              try {
-                window.__lovableEvents?.track?.("project.crossing_route_opened", {});
-              } catch { /* Measurement must never prevent opening Google Maps. */ }
-            }}
-          >
-            <Button className="w-full bg-gradient-gold text-gold-foreground hover:opacity-90 h-12 font-medium">
-              <Navigation className="h-4 w-4 mr-2" /> Abrir rota no Google Maps
-            </Button>
-          </a>
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" onClick={toggleFavorite} disabled={busy} className="h-11 border-border">
-              <Heart className={`h-4 w-4 mr-2 ${favId ? "fill-current text-gold" : ""}`} />
-              {favId ? "Salvo" : "Favoritar"}
-            </Button>
-            <Button variant="outline" onClick={share} className="h-11 border-border">
-              <Share2 className="h-4 w-4 mr-2" /> Compartilhar
-            </Button>
-          </div>
-        </div>
+        <div className="pb-[max(env(safe-area-inset-bottom),1.25rem)]" />
       </SheetContent>
     </Sheet>
   );
