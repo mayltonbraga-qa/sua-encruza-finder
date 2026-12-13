@@ -1,5 +1,8 @@
 # Tasks
 
+- [x] Validate route-opening measurement for pointer and keyboard activation, including absent/failed analytics; preserve native navigation and send no destination data. Keep the browser regression in tests/route-tracking.browser.py.
+- [x] Prepare city-search and route-opening measurements for publication after schema validation, passing browser checks and a fresh basic security scan; request publication in the closing step.
+
 - [x] Register aggregated city-search tracking; validate the event schema, privacy extraction tests and real browser checks for address, device-position and repeated searches without login. Published collection begins after publication; past searches cannot be reconstructed from this event.
 
 - [x] Replace supplied logo, favicon and launcher icons; verify silent 68 KB video playback and reduced-motion fallback on mobile.

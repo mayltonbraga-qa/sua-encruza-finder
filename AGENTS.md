@@ -25,3 +25,4 @@
 - Keep loading animation and Street View in dedicated components with reduced-motion, failure and missing-imagery states so loading never hides a usable fallback.
 - Serve optimized logos and silent loading video through asset pointers; keep local PNG launcher icons, and skip video for reduced-motion/data-saving connections so waiting screens stay lightweight.
 - Emit city-search analytics only after the latest successful crossing request, using structured city/state/country fields and never queries or coordinates; keep extraction pure so privacy rules remain testable.
+- Count route-link activations at the shared PlaceSheet link with an empty event payload, preserving native navigation even when analytics is absent or fails; this measures intent, never arrival or unique practitioners.

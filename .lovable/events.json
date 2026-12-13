@@ -31,6 +31,19 @@
         ],
         "type": "object"
       }
+    },
+    "project.crossing_route_opened": {
+      "event_schema_version": 1,
+      "description": "O visitante acionou Abrir rota no Google Maps para uma encruzilhada. Conta a intenção de abrir, não confirma carregamento no Google Maps ou chegada.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
     }
   }
 }

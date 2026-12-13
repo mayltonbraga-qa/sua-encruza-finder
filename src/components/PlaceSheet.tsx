@@ -221,7 +221,14 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
         <RatingSection osmNodeId={crossing.id} />
 
         <div className="px-5 pt-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] flex flex-col gap-2">
-          <a href={routeUrl} target="_blank" rel="noopener noreferrer" className="w-full">
+          <a href={routeUrl} target="_blank" rel="noopener noreferrer" className="w-full"
+            onClick={(event) => {
+              if (event.defaultPrevented) return;
+              try {
+                window.__lovableEvents?.track?.("project.crossing_route_opened", {});
+              } catch { /* Measurement must never prevent opening Google Maps. */ }
+            }}
+          >
             <Button className="w-full bg-gradient-gold text-gold-foreground hover:opacity-90 h-12 font-medium">
               <Navigation className="h-4 w-4 mr-2" /> Abrir rota no Google Maps
             </Button>
