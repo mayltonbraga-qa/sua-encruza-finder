@@ -1,8 +1,8 @@
 # Tasks
 
-- [ ] Explore search, map, crossing details, favorites and login in desktop/mobile and signed-in/guest sessions; confirm whether these are the five requested backlog changes.
-- [ ] Reproduce integration findings with isolated requests, document evidence and coverage limits without changing app behavior or customer rows.
-- [ ] Deliver a timestamped exploratory-session report and save the audit outcome for GitHub synchronization.
+- [x] Explore search, map, crossing details, favorites and login in desktop/mobile and signed-in/guest sessions. The user confirmed these are the five requested areas.
+- [x] Reproduce integration findings with isolated requests without changing app behavior or customer rows. Document false favorite-removal success, duplicate-key warnings, filter reset across tabs and technical search errors; Google imagery and real authenticated writes remain unverified.
+- [x] Deliver the dated exploratory-session report and save the audit outcome for GitHub synchronization. Tests ran on December 13; report finalized after scope confirmation on December 15.
 
 - [x] Import the v1.10.1 archive without overwriting approved branding, sharing copy, compact crossing details, privacy protections or analytics behavior. Restored the empty version module as v1.10.1 and updated the new share image to use the approved title.
 - [x] Run all 17 standalone test scripts (222 assertions), real search, compact PlaceSheet at 320/375/1280 px, route activation, consent interruption and Instagram instructions/copy action. Google Maps remains unauthorized on localhost; real in-app-browser GPS requires a phone.
