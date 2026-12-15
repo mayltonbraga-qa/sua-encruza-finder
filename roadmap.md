@@ -1,5 +1,7 @@
 # Tasks
 
+- [ ] Correct failed favorite deletion in list and crossing detail; verify preserved state, retry and confirmed success without changing customer favorites.
+
 - [x] Explore search, map, crossing details, favorites and login in desktop/mobile and signed-in/guest sessions. The user confirmed these are the five requested areas.
 - [x] Reproduce integration findings with isolated requests without changing app behavior or customer rows. Document false favorite-removal success, duplicate-key warnings, filter reset across tabs and technical search errors; Google imagery and real authenticated writes remain unverified.
 - [x] Deliver the dated exploratory-session report and save the audit outcome for GitHub synchronization. Tests ran on December 13; report finalized after scope confirmation on December 15.

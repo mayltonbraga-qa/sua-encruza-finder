@@ -27,3 +27,4 @@
 - Emit city-search analytics only after the latest successful crossing request, using structured city/state/country fields and never queries or coordinates; keep extraction pure so privacy rules remain testable.
 - Count route-link activations at the shared PlaceSheet link with an empty event payload, preserving native navigation even when analytics is absent or fails; this measures intent, never arrival or unique practitioners.
 - Keep secondary crossing sections in native details elements and key them by crossing identity so each place opens compactly without changing review loading or permissions.
+- Confirm the deleted favorite ID before changing list/detail state or reporting success; share the check so failed or denied deletions never appear successful.

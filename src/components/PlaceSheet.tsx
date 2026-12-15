@@ -10,6 +10,7 @@ import { StreetViewPanel } from "@/components/StreetViewPanel";
 import { resolveArea } from "@/lib/area-cache";
 import { Heart, Navigation, Share2, MapPin, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
+import { confirmFavoriteRemoval } from "@/lib/favorite-removal";
 
 const TRAFFIC_CLASS: Record<Traffic, string> = {
   baixa: "text-success-fg",
@@ -88,7 +89,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
         return;
       }
       if (favId) {
-        await supabase.from("favorites").delete().eq("id", favId);
+        await confirmFavoriteRemoval(favId, () => supabase.from("favorites").delete().eq("id", favId).select("id"));
         setFavId(null);
         toast.success("Removido dos favoritos");
       } else {

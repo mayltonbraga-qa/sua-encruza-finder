@@ -8,6 +8,7 @@ import { Trash2, Navigation, Heart } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/Logo";
 import { LoadingLogo } from "@/components/LoadingLogo";
+import { confirmFavoriteRemoval } from "@/lib/favorite-removal";
 
 interface FavRow {
   id: string;
@@ -38,6 +39,7 @@ function FavoritesPage() {
   const navigate = useNavigate();
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [items, setItems] = useState<FavRow[] | null>(null);
+  const [removing, setRemoving] = useState<string[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -59,9 +61,17 @@ function FavoritesPage() {
   }, []);
 
   async function remove(id: string) {
-    await supabase.from("favorites").delete().eq("id", id);
-    setItems((it) => (it ?? []).filter((i) => i.id !== id));
-    toast.success("Removido");
+    if (removing.includes(id)) return;
+    setRemoving((ids) => [...ids, id]);
+    try {
+      await confirmFavoriteRemoval(id, () => supabase.from("favorites").delete().eq("id", id).select("id"));
+      setItems((it) => (it ?? []).filter((i) => i.id !== id));
+      toast.success("Removido");
+    } catch {
+      toast.error("Não foi possível remover o favorito. Tente novamente.");
+    } finally {
+      setRemoving((ids) => ids.filter((value) => value !== id));
+    }
   }
 
   return (
@@ -121,8 +131,8 @@ function FavoritesPage() {
                         <Navigation className="h-3.5 w-3.5 mr-1.5" /> Rota
                       </Button>
                     </a>
-                    <Button size="sm" variant="outline" onClick={() => remove(f.id)} className="border-border text-muted-foreground hover:text-destructive">
-                      <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Remover
+                    <Button size="sm" variant="outline" disabled={removing.includes(f.id)} onClick={() => remove(f.id)} className="border-border text-muted-foreground hover:text-destructive">
+                      <Trash2 className="h-3.5 w-3.5 mr-1.5" /> {removing.includes(f.id) ? "Removendo…" : "Remover"}
                     </Button>
                   </div>
                 </li>
