@@ -28,3 +28,7 @@
 - Count route-link activations at the shared PlaceSheet link with an empty event payload, preserving native navigation even when analytics is absent or fails; this measures intent, never arrival or unique practitioners.
 - Keep secondary crossing sections in native details elements and key them by crossing identity so each place opens compactly without changing review loading or permissions.
 - Confirm the deleted favorite ID before changing list/detail state or reporting success; share the check so failed or denied deletions never appear successful.
+- Keep access-road exclusion and street-name cleanup in the pure street-label helper; renew crossing cache keys when detection or naming changes so old results cannot bypass these rules.
+- Keep content, bottom navigation and crossing details in the same centered mobile-width frame so desktop actions stay aligned.
+- Keep city shortcuts on the shared address-search path and show the idle Brazil map only before a real position so the app never guesses a user's city.
+- Keep public contact details in site.ts so privacy links have one source of truth.

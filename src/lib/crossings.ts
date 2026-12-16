@@ -73,10 +73,27 @@ const collator = new Intl.Collator("pt-BR");
  * number: a street address near the point is arbitrary and changes between sources.
  * Sorted, so the same crossing always gets the same title.
  */
-export function crossingTitle(c: Pick<Crossing, "streets" | "nearStreet">): string {
+const UNNAMED_LEG: Record<string, string> = {
+  track: "estrada de terra",
+  service: "via de serviço",
+  living_street: "rua sem nome",
+  residential: "rua sem nome",
+  unclassified: "rua sem nome",
+};
+// smallest first: the unnamed leg of a crossing is usually the minor road
+const MINOR_FIRST = ["track", "service", "living_street", "unclassified", "residential", "road", "tertiary", "secondary", "primary", "trunk"];
+
+/** What to call the leg that has no name: "estrada de terra", "via de serviço", "rua sem nome"... */
+export function unnamedLegLabel(roadClasses?: string[]): string {
+  if (!roadClasses?.length) return "via sem nome";
+  const minor = [...roadClasses].sort((a, b) => MINOR_FIRST.indexOf(a) - MINOR_FIRST.indexOf(b))[0];
+  return minor ? (UNNAMED_LEG[minor] ?? "via sem nome") : "via sem nome";
+}
+
+export function crossingTitle(c: Pick<Crossing, "streets" | "nearStreet" | "roadClasses">): string {
   const names = [...new Set(c.streets.map((s) => s.trim()).filter(Boolean))].sort(collator.compare);
   if (names.length === 0) return c.nearStreet ? `Cruzamento sem nome · perto de ${c.nearStreet}` : "Cruzamento sem nome";
-  if (names.length === 1) return `${names[0]} × via sem nome`;
+  if (names.length === 1) return `${names[0]} × ${unnamedLegLabel(c.roadClasses)}`;
   if (names.length === 2) return `${names[0]} × ${names[1]}`;
   return `${names[0]} × ${names[1]} +${names.length - 2}`;
 }

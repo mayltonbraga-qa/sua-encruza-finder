@@ -65,7 +65,7 @@ check("home has exactly one h1 (for screen readers)", [(home.match(/<h1\b/g) ?? 
 // ---------- the usability script ----------
 const doc = read("docs/roteiro-teste-usabilidade.md");
 check("script is for the current version", doc.includes(`**v${APP_VERSION}**`), true);
-check("script has 16 tasks T1..T16", Array.from({ length: 16 }, (_, i) => doc.includes(`**T${i + 1}.`)).every(Boolean), true);
+check("script has 17 tasks T1..T17", Array.from({ length: 17 }, (_, i) => doc.includes(`**T${i + 1}.`)).every(Boolean), true);
 check("script ties tasks to the defects found before", ["QA-01", "QA-02", "QA-03", "N1", "N2", "N3", "N6"].every((id) => doc.includes(id)), true);
 check("script has the 10 SUS statements and the scoring rule", [(doc.match(/^\d+\. (Acho|Achei|Senti|Precisei)/gm) ?? []).length, doc.includes("multiplique por 2,5")], [10, true]);
 check("script warns about isolated places", doc.includes("Não mande ninguém a locais isolados"), true);

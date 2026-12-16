@@ -7,6 +7,8 @@ import { PlaceSheet } from "@/components/PlaceSheet";
 import { Logo } from "@/components/Logo";
 import { LoadingLogo } from "@/components/LoadingLogo";
 import { InAppBrowserBanner } from "@/components/InAppBrowserBanner";
+import { CityChips } from "@/components/CityChips";
+import { HowItWorks } from "@/components/HowItWorks";
 import { GEO_ATTEMPTS, describeGeoProblem, requestPosition, type GeoProblem } from "@/lib/geolocate";
 import { detectInAppBrowser } from "@/lib/inapp-browser";
 import { SHARE_IMAGE } from "@/lib/site";
@@ -56,6 +58,8 @@ export const Route = createFileRoute("/")({
 });
 
 
+// Still map of Brazil shown while there is no position (never a city we guessed).
+const BRAZIL_VIEW = { lat: -14.235, lng: -51.9253, zoom: 4 };
 const DEFAULT_RADIUS = 1000;
 const RADIUS_OPTIONS = [
   { label: "500 m", value: 500 },
@@ -286,16 +290,17 @@ function HomePage() {
   // Auto-search when center first set or radius changes
   useEffect(() => { if (center) search(center); }, [center, radius]);
 
-  const onSearchAddress = async () => {
-    if (!query.trim()) return;
+  const onSearchAddress = async (override?: string) => {
+    const text = (typeof override === "string" ? override : query).trim();
+    if (!text) return;
     setLoading(true);
     try {
-      const r = await geo({ data: { q: query } });
+      const r = await geo({ data: { q: text } });
       if (r.lat == null || r.lng == null) { toast.error("Endereço não encontrado"); return; }
       searchCity.current = r.municipality ? { lat: r.lat, lng: r.lng, municipality: r.municipality } : null;
       setCenter({ lat: r.lat, lng: r.lng });
       saveCenter(window.localStorage, { lat: r.lat, lng: r.lng });
-      void recordSearch(supabase, { query: r.formatted ?? query, lat: r.lat, lng: r.lng });
+      void recordSearch(supabase, { query: r.formatted ?? text, lat: r.lat, lng: r.lng });
     } finally {
       setLoading(false);
     }
@@ -361,9 +366,10 @@ function HomePage() {
       )}
 
       {/* Map area */}
-      <div className="relative h-[58dvh] overflow-hidden">
+      <div className={`relative h-[58dvh] ${!center ? "min-h-[620px]" : ""} overflow-hidden`}>
         <CrossingMap
           center={center}
+          idleView={BRAZIL_VIEW}
           crossings={visible}
           selectedId={selected?.id ?? null}
           onSelect={(c) => setSelected(c)}
@@ -371,8 +377,8 @@ function HomePage() {
 
         {/* No position yet: ask, never assume a city */}
         {!center && (
-          <div className="absolute inset-0 z-10 grid place-items-center bg-background px-8 text-center">
-            <div className="max-w-xs pt-16">
+          <div className="absolute inset-0 z-10 grid place-items-center bg-background/60 backdrop-blur-[2px] px-4 text-center">
+            <div className="w-full max-w-sm mt-14 rounded-2xl border border-border bg-card/95 p-5 shadow-altar">
               {locating ? (
                 <>
                   <LoadingLogo size={96} label="Localizando você" />
@@ -397,6 +403,7 @@ function HomePage() {
                   <Button onClick={typeInstead} variant="ghost" className="mt-2 text-muted-foreground">
                     <Search className="h-4 w-4 mr-2" /> Digitar o endereço
                   </Button>
+                  <CityChips onPick={(city) => { setQuery(city); void onSearchAddress(city); }} />
                 </>
               ) : (
                 <>
@@ -410,6 +417,7 @@ function HomePage() {
                   <Button onClick={locate} className="mt-4 bg-primary text-primary-foreground hover:bg-primary/90">
                     <Locate className="h-4 w-4 mr-2" /> Usar minha localização
                   </Button>
+                  <CityChips onPick={(city) => { setQuery(city); void onSearchAddress(city); }} />
                 </>
               )}
             </div>
@@ -424,19 +432,19 @@ function HomePage() {
               id="address-search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") onSearchAddress(); }}
+              onKeyDown={(e) => { if (e.key === "Enter") void onSearchAddress(); }}
               placeholder="Buscar endereço ou bairro…"
               aria-label="Buscar endereço ou bairro"
               className="h-9 border-0 bg-transparent shadow-none focus-visible:ring-0 px-1 text-sm"
             />
-            <Button size="icon" variant="ghost" onClick={onSearchAddress} aria-label="Buscar" title="Buscar" className="h-9 w-9 text-gold hover:bg-gold/10">
+            <Button size="icon" variant="ghost" onClick={() => void onSearchAddress()} aria-label="Buscar" title="Buscar" className="h-9 w-9 text-gold hover:bg-gold/10">
               <Search className="h-4 w-4" />
             </Button>
           </div>
         </div>
 
         {/* Right side controls */}
-        <div className="absolute right-3 bottom-4 z-20 flex flex-col items-end gap-2">
+        {center && <div className="absolute right-3 bottom-4 z-20 flex flex-col items-end gap-2">
           <Button
             onClick={locate}
             disabled={locating}
@@ -447,7 +455,7 @@ function HomePage() {
             {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Locate className="h-4 w-4" />}
             <span className="text-xs font-medium">{locating ? "Localizando…" : "Localizar"}</span>
           </Button>
-        </div>
+        </div>}
 
         {loading && (
           <div className="absolute top-20 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-2 rounded-full bg-card/95 border border-border px-3 py-1.5 text-xs">
@@ -458,6 +466,10 @@ function HomePage() {
 
       {/* List */}
       <section className="px-4 pt-4">
+        {!center ? (
+          <HowItWorks />
+        ) : (
+          <>
         <div className="flex items-baseline justify-between">
           <h2 className="font-display text-xl text-gold">Encruzilhadas próximas</h2>
           <span className="text-xs text-muted-foreground">
@@ -584,6 +596,8 @@ function HomePage() {
           <Button variant="outline" onClick={() => setShown((n) => n + 50)} className="w-full mt-3">
             Mostrar mais ({visible.length - shown} restantes)
           </Button>
+        )}
+                </>
         )}
       </section>
 

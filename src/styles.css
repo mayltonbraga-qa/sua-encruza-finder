@@ -130,6 +130,10 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+  /* On wide screens the app is one centred 448 px frame; the sides get a slightly different tone. */
+  @media (min-width: 640px) {
+    body { background: var(--surface); }
+  }
   h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: 0.01em; }
 }
 

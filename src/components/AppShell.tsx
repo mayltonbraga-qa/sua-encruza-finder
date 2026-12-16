@@ -4,7 +4,7 @@ import { APP_VERSION, APP_VERSION_LABEL } from "@/lib/version";
 
 export function AppShell({ children, hideNav = false }: { children: ReactNode; hideNav?: boolean }) {
   return (
-    <div className="relative min-h-[100dvh] mx-auto max-w-md bg-background text-foreground">
+    <div className="relative min-h-[100dvh] mx-auto max-w-md bg-background text-foreground sm:border-x sm:border-border sm:shadow-altar">
       <div className={hideNav ? "" : "pb-[78px]"}>
         {children}
         {/* version stamp: font size 6, at the end of every screen */}

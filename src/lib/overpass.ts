@@ -1,4 +1,5 @@
 import { classifyDegree, haversine, type Crossing, type Traffic } from "./crossings";
+import { cleanStreetName, isAccessWay } from "./street-label";
 
 // Pure TypeScript, no DOM or React: this file can be reused as-is in the
 // React Native (Expo) version of the app.
@@ -128,8 +129,8 @@ export function buildQuery(center: LatLng, radiusMeters: number): string {
   return `[out:json][timeout:25];
 way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track)$"]
   ["area"!="yes"]
-  ["access"!="private"]
-  ["service"!~"^(driveway|parking_aisle|drive-through|emergency_access)$"]
+  ["access"!~"^(private|customers)$"]
+  ["service"!~"^(driveway|parking_aisle|drive-through|emergency_access|yard|spur|siding|crossover)$"]
   (around:${r},${center.lat},${center.lng});
 out geom qt;`;
 }
@@ -305,6 +306,8 @@ export function detectCrossings(
     if (el.type === "node" && el.lat != null && el.lon != null) {
       coords.set(el.id, { lat: el.lat, lng: el.lon });
     } else if (el.type === "way" && el.nodes && el.nodes.length >= 2) {
+      // Entrances to shopping centres / garages are not crossroads: leave them out of the graph entirely.
+      if (isAccessWay(el.tags)) continue;
       ways.push(el);
       if (el.geometry) {
         el.nodes.forEach((nid, i) => {
@@ -401,7 +404,7 @@ export function detectCrossings(
   const nameIndex = new SegIndex<string>(center.lat);
   for (const w of ways) {
     const busyWay = roadWeight(w.tags) >= BUSY_WEIGHT_MIN;
-    const streetName = w.tags?.name;
+    const streetName = w.tags?.name ? cleanStreetName(w.tags.name) : undefined;
     if (!busyWay && !streetName) continue;
     const ids = w.nodes;
     if (!ids) continue;
@@ -465,8 +468,8 @@ export function detectCrossings(
         const hw = w?.tags?.highway;
         if (hw) classes.add(hw);
         incident = Math.max(incident, roadWeight(w?.tags));
-        const name = w?.tags?.name || w?.tags?.ref;
-        if (name) names.add(name);
+        const rawName = w?.tags?.name || w?.tags?.ref;
+        if (rawName) names.add(cleanStreetName(rawName));
       }
     }
 

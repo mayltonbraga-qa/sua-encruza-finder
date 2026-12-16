@@ -132,7 +132,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
 
   return (
     <Sheet open={!!crossing} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="bottom" className="bg-card border-border max-h-[88dvh] overflow-y-auto p-0 rounded-t-2xl">
+      <SheetContent side="bottom" className="bg-card border-border max-h-[88dvh] overflow-y-auto p-0 rounded-t-2xl mx-auto max-w-md sm:border-x">
         <SheetHeader className="px-5 pt-5 pb-3 text-left">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center rounded-full border border-gold/30 bg-gold/10 px-2.5 py-0.5 text-[11px] font-medium text-gold">

@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell, ScreenHeader } from "@/components/AppShell";
+import { CONTACT_EMAIL } from "@/lib/site";
 
-// DRAFT written from what the app actually does today. Have it reviewed (ideally by a
-// lawyer familiar with LGPD) and fill in CONTACT before publishing in the Play Store.
-const CONTACT = "[defina um e-mail de contato]";
+// Written from what the app actually does today. Still worth a review by someone who knows LGPD.
 const UPDATED = "dezembro de 2026";
 
 export const Route = createFileRoute("/privacidade")({
@@ -93,7 +92,12 @@ function PrivacyPage() {
             Você pode pedir acesso, correção ou exclusão dos seus dados, inclusive da conta inteira. O histórico, as
             avaliações e os favoritos também podem ser apagados dentro do app.
           </p>
-          <p>Contato: {CONTACT}</p>
+          <p>
+            Contato:{" "}
+            <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-2 text-foreground">
+              {CONTACT_EMAIL}
+            </a>
+          </p>
         </Section>
       </div>
     </AppShell>

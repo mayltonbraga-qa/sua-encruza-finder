@@ -1,5 +1,8 @@
 # Tasks
 
+- [ ] Integrate the v1.10.2 archive while preserving favorite-removal confirmation, Como chegar, approved sharing image/metadata, privacy protections and local reports.
+- [ ] Run standalone tests and desktop/mobile browser checks of city shortcuts, search, compact aligned details and privacy contact; commit and request publication.
+
 - [x] Correct failed favorite deletion in list and crossing detail; verified preserved state, retry and confirmed success in desktop/mobile browser checks with isolated requests, without changing customer favorites. The standalone deletion-confirmation test also passes.
 
 - [x] Explore search, map, crossing details, favorites and login in desktop/mobile and signed-in/guest sessions. The user confirmed these are the five requested areas.

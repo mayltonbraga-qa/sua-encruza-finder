@@ -10,7 +10,7 @@ const items = [
 export function BottomNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
+    <nav className="fixed bottom-0 inset-x-0 z-40 mx-auto max-w-md border-t sm:border-x border-border bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
       <div className="divider-gold" />
       <ul className="mx-auto flex max-w-md items-stretch justify-around">
         {items.map(({ to, label, icon: Icon }) => {

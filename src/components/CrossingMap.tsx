@@ -4,6 +4,8 @@ import type { Crossing } from "@/lib/crossings";
 
 interface Props {
   center: { lat: number; lng: number } | null;
+  /** Shown (still) while `center` is null, so the screen is never an empty box. */
+  idleView?: { lat: number; lng: number; zoom: number };
   crossings: Crossing[];
   selectedId?: number | null;
   onSelect?: (c: Crossing) => void;
@@ -14,7 +16,7 @@ interface Props {
 const COLORS_LIGHT: Record<Crossing["type"], string> = { cruz: "#44403C", t: "#DC2626", multipla: "#D97706" };
 const COLORS_DARK: Record<Crossing["type"], string> = { cruz: "#ECE7E2", t: "#F87171", multipla: "#FBBF24" };
 
-export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterChange }: Props) {
+export function CrossingMap({ center, idleView, crossings, selectedId, onSelect, onCenterChange }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const userMarkerRef = useRef<any>(null);
@@ -25,16 +27,18 @@ export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterC
 
   useEffect(() => {
     let cancelled = false;
-    if (!ref.current || !center) return;
+    const view = center ?? idleView ?? null;
+    if (!ref.current || !view) return;
     loadGoogleMaps().then((g) => {
       if (cancelled || !ref.current) return;
       if (!mapRef.current) {
         mapRef.current = new g.maps.Map(ref.current, {
-          center,
-          zoom: 16,
+          center: view,
+          // idle (no position yet): a still map of Brazil, nothing to pan or zoom
+          zoom: center ? 16 : (idleView?.zoom ?? 4),
           disableDefaultUI: true,
-          zoomControl: true,
-          gestureHandling: "greedy",
+          zoomControl: !!center,
+          gestureHandling: center ? "greedy" : "none",
           styles: getMapStyle(),
           clickableIcons: false,
           backgroundColor: prefersDark() ? "#161615" : "#FAF9F7",
@@ -65,9 +69,10 @@ export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterC
             onCenterChange({ lat: c.lat(), lng: c.lng() });
           });
         }
-      } else {
+      } else if (center) {
         // A new place (GPS, searched address, history): jump there with a clean camera.
         const m = mapRef.current;
+        m.setOptions({ gestureHandling: "greedy", zoomControl: true });
         m.setCenter(center);
         m.setZoom(16);
         if (m.getHeading?.()) m.setHeading(0);
@@ -75,7 +80,8 @@ export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterC
         g.maps.event.trigger(m, "resize");
         m.setCenter(center);
       }
-      // user marker
+      // user marker (only once there is a position)
+      if (!center) return;
       if (!userMarkerRef.current) {
         userMarkerRef.current = new g.maps.Marker({
           position: center,
@@ -95,7 +101,7 @@ export function CrossingMap({ center, crossings, selectedId, onSelect, onCenterC
       }
     }).catch((e) => console.error(e));
     return () => { cancelled = true; };
-  }, [center, onCenterChange]);
+  }, [center, idleView, onCenterChange]);
 
   useEffect(() => {
     const map = mapRef.current;

@@ -1,6 +1,6 @@
 # Roteiro de teste de usabilidade — Sua Encruza
 
-Versão do roteiro: para o app **v1.10.1** (confira no rodapé do site antes de começar).
+Versão do roteiro: para o app **v1.10.2** (confira no rodapé do site antes de começar).
 Endereço: https://suaencruza.lovable.app/
 
 ## 1. Para que serve
@@ -14,7 +14,7 @@ Descobrir onde uma pessoa real **tropeça** ao usar o app, não conferir se cada
 ## 3. Preparação
 | Item | Como |
 |---|---|
-| Versão | Role até o fim de qualquer tela: deve aparecer **Sua Encruza v1.10.1**. Se não, pare. |
+| Versão | Role até o fim de qualquer tela: deve aparecer **Sua Encruza v1.10.2**. Se não, pare. |
 | Aparelho | O próprio celular da pessoa, na internet que ela usa. |
 | Modo | Metade dos testes no tema claro e metade no escuro (muda no celular). |
 | Conta de teste | Um e-mail novo e válido por participante (para a tarefa de cadastro). |
@@ -28,12 +28,12 @@ Descobrir onde uma pessoa real **tropeça** ao usar o app, não conferir se cada
 4. **Não ajude.** Se a pessoa travar por mais de 1 minuto, anote "precisou de ajuda", dê uma dica pequena e siga.
 5. Ao fim de cada tarefa pergunte: "Quão fácil foi? De 1 (muito difícil) a 7 (muito fácil)".
 
-## 5. Tarefas (16)
+## 5. Tarefas (17)
 Cada tarefa tem um cenário (o que você lê), o que deve acontecer e o que observar.
 
 **T1. Primeira abertura (sem permitir o GPS).**
 Cenário: "Você acabou de abrir o app pela primeira vez. Negue a localização quando ele pedir, ou escolha buscar por endereço."
-Esperado: a pessoa entende que precisa digitar a cidade ou usar a localização; não aparece nenhuma cidade "chutada".
+Esperado: aparece o mapa do Brasil com o cartão "Onde você está?", atalhos de cidades e "Como funciona" (sem "0 pontos"); a pessoa entende que precisa digitar a cidade, tocar numa cidade ou usar a localização; não aparece nenhuma cidade "chutada".
 Observe: demorou para achar a busca? Ficou olhando o mapa vazio? *(QA-09)*
 
 **T2. Usar a localização.**
@@ -105,7 +105,12 @@ Cenário: "Alguém te mandou o link do app no Instagram. Toque nele e use o app 
 Esperado: aparece o aviso "Você abriu o app dentro do Instagram" com o passo a passo; se a pessoa seguir, abre no Chrome/Safari e a localização funciona. Se preferir ficar, a espera pela localização acaba em até ~25 s e o app pede a cidade, sem ficar preso.
 Observe: leu o aviso? Entendeu "Abrir no navegador"? Usou "Copiar link"? Quanto tempo ficou olhando "Localizando você…"?
 
-**T16. Tema e letra grande.**
+**T16. Abrir no computador.**
+Cenário: "Abra o link no computador e use o app."
+Esperado: tudo fica numa coluna central (barra de navegação e detalhe na mesma largura do conteúdo), sem barras esticadas pela tela toda.
+Observe: algo parece largo demais, cortado ou desalinhado? Faz falta um layout próprio para tela grande?
+
+**T17. Tema e letra grande.**
 Cenário: "Troque o celular para o tema claro/escuro e aumente a letra do sistema."
 Esperado: tudo continua legível; nenhum texto some ou se sobrepõe.
 Observe: textos pequenos em cinza, "Baixo/Médio/Alto", botões cortados.

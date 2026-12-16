@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.10.1** (2026-12-12). Versão em produção.
+**Versão atual: v1.10.2** (2026-12-13). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
 ## Totais desde o começo (v0.1.0 → v1.10.1)
 
-- **76 alterações**: 37 defeitos corrigidos, 18 funcionalidades novas, 21 melhorias.
+- **81 alterações**: 41 defeitos corrigidos, 18 funcionalidades novas, 22 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -25,7 +25,16 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 0.10.0 | 2026-12-08 | 9 | 2 | 2 | 13 |
 | 1.10.0 | 2026-12-11 | 0 | 1 | 5 | 6 |
 | 1.10.1 | 2026-12-12 | 4 | 2 | 2 | 8 |
-| **Total** | | **37** | **18** | **21** | **76** |
+| 1.10.2 | 2026-12-13 | 4 | 0 | 1 | 5 |
+| **Total** | | **41** | **18** | **22** | **81** |
+
+## v1.10.2 — 2026-12-13 — Primeira impressão, desktop, contato e dados das ruas
+
+- [Defeito] A política de privacidade publicava "[defina um e-mail de contato]"; agora mostra o e-mail real (suaencruza@gmail.com) como link, e um teste impede texto de modelo em qualquer página pública
+- [Defeito] Sem posição (por exemplo, ao escolher "Buscar por endereço") a tela parecia quebrada: fundo vazio, "0 pontos" e botão apagado; agora mostra o mapa do Brasil, atalhos de cidades e "Como funciona", sem "0 pontos"
+- [Defeito] No computador, a barra de navegação e o detalhe da encruzilhada ocupavam a tela toda e o conteúdo só 448 px; agora tudo fica no mesmo quadro centralizado
+- [Defeito] Entradas de shopping, garagens e vias de acesso (como "Access to Shopping…") apareciam como encruzilhadas e como ruas; agora ficam de fora
+- [Melhoria] Nomes de rua tratados (MAIÚSCULAS e espaços extras) e "via sem nome" passa a dizer o tipo da via ("via de serviço", "estrada de terra", "rua sem nome")
 
 ## v1.10.1 — 2026-12-12 — Localização no Instagram e compartilhamento
 
@@ -151,7 +160,7 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 - Selo "Edit with Lovable" cobrindo a tela no celular: some nas configurações do projeto no Lovable (depende do plano), não é código
 - Testar de ponta a ponta o e-mail de redefinição de senha no app publicado (depende do envio de e-mails e das URLs permitidas do login no projeto)
 - Excluir a própria conta dentro do app (só é exigido na Play Store; fica para depois, já que o app segue na web)
-- Definir o e-mail de contato e revisar a política de privacidade (rascunho)
+- Revisar a política de privacidade com alguém que conheça a LGPD (o e-mail de contato já está definido)
 - Retestar no navegador real: N3 (mapa plano após buscar endereço) e QA-01 (Street View sem rótulo de endereço), que não pude reproduzir nem ver funcionando aqui
 - Limite do Overpass público: com muitos usuários, precisa de cache próprio ou dados próprios
 - Retestar a localização dentro do Instagram, Facebook e TikTok em celular real: não pude abrir esses navegadores aqui
