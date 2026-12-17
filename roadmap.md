@@ -1,7 +1,7 @@
 # Tasks
 
-- [ ] Integrate the v1.10.2 archive while preserving favorite-removal confirmation, Como chegar, approved sharing image/metadata, privacy protections and local reports.
-- [ ] Run standalone tests and desktop/mobile browser checks of city shortcuts, search, compact aligned details and privacy contact; commit and request publication.
+- [x] Integrate the v1.10.2 archive while preserving favorite-removal confirmation, Como chegar, approved sharing image/metadata, privacy protections and local reports.
+- [x] All 19 standalone test scripts passed; browser checks verified city shortcuts, shared address search, compact details and privacy contact at desktop/mobile sizes. Real crossing retrieval was limited by external service errors, and Google imagery is unauthorized on localhost. Save the integration for GitHub synchronization and request publication after basic security checks. The independent review received an empty diff and did not validate the imported changes.
 
 - [x] Correct failed favorite deletion in list and crossing detail; verified preserved state, retry and confirmed success in desktop/mobile browser checks with isolated requests, without changing customer favorites. The standalone deletion-confirmation test also passes.
 
