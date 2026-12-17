@@ -11,7 +11,11 @@ const ENDPOINTS = [
   "https://overpass.private.coffee/api/interpreter",
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ];
-const ENDPOINT_TIMEOUT_MS = 20000;
+const ENDPOINT_TIMEOUT_MS = 30000;
+// Exported so tests can guard it: the query itself allows [timeout:25], and a
+// slow-but-working mirror (maps.mail.ru answered a trivial query in 21 s on
+// 2026-12-17) must not be killed by the client first. Keep this above 25 s.
+export { ENDPOINT_TIMEOUT_MS };
 
 // --- Traffic estimate ("pouca movimentação") -------------------------------
 // OpenStreetMap has no traffic counts, so we estimate from the road types.
@@ -203,8 +207,31 @@ export function mergeDuplicates(list: Crossing[], center: LatLng): Crossing[] {
 
 /** Overpass sometimes answers with an XML/HTML error page instead of JSON. */
 export function describeXmlError(text: string): string {
-  const remark = text.match(/<remark>([\s\S]*?)<\/remark>/i)?.[1];
-  const snippet = (remark ?? text.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 110);
+  // The real error is usually in <remark>, but some error pages have none:
+  // private.coffee's broken-database page only carries the OSM attribution
+  // plus "<strong>Error</strong>: runtime error: open64: ...". The
+  // attribution ("The data included in this document is from
+  // www.openstreetmap.org...") is NOT the error, so strip it before looking
+  // for the cause — otherwise the user sees the license text instead of why
+  // the search failed (that is what happened on 2026-12-17).
+  const remark = text.match(/<remark>([\s\S]*?)<\/remark>/i)?.[1]?.trim();
+  const plain = text
+    .replace(/<[^>]+>/g, " ")
+    .replace(/The data included in this document is from www\.openstreetmap\.org\. The data is made available under ODbL\./gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const candidate =
+    remark && !/openstreetmap\.org/i.test(remark) ? remark : plain;
+  const found =
+    candidate.match(/(?:error\s*:)?\s*(runtime error:[\s\S]*)/i)?.[1] ??
+    candidate.replace(/^OSM3S Response\s*/i, "");
+  // Short on purpose: one reason per host is joined into a single error, and
+  // the toast only shows ~450 chars — a long dump gets cut mid-word.
+  const snippet = found
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 50)
+    .replace(/\s+\S*$/, "");
   return `servidor devolveu erro (${snippet || "página de erro"})`;
 }
 

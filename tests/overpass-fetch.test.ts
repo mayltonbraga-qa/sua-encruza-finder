@@ -1,4 +1,4 @@
-import { fetchCrossings } from "../src/lib/overpass.ts";
+import { ENDPOINT_TIMEOUT_MS, describeXmlError, fetchCrossings } from "../src/lib/overpass.ts";
 
 let fails = 0;
 const check = (name: string, got: unknown, want: unknown) => {
@@ -72,6 +72,23 @@ const res = (status: number, body?: unknown) =>
     try { await fetchCrossings(O, 500); } catch {}
     check("3 distinct hosts, no kumi duplicate", [new Set(urls.map((u) => new URL(u).hostname)).size, urls.some((u) => u.includes("kumi"))], [3, false]);
   }
+  // 7) the real private.coffee error page (2026-12-17: broken database, no <remark>):
+  // the cause must be shown, not the OSM license text that used to fill the toast
+  {
+    const page = `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en"><head><meta http-equiv="content-type" content="text/html; charset=utf-8" lang="en"/><title>OSM3S Response</title></head><body><p>The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.</p><p><strong style="color:#FF0000">Error</strong>: runtime error: open64: 2 No such file or directory /opt/osm/db//osm3s_osm_base Unix_Socket::7 </p></body></html>`;
+    globalThis.fetch = (async () => res(200, page)) as typeof fetch;
+    let msg = "";
+    try { await fetchCrossings(O, 500); } catch (e) { msg = (e as Error).message; }
+    check("broken-database page shows the cause, not the license text",
+      [msg.includes("open64"), msg.includes("The data included in this document")],
+      [true, false]);
+    check("error reason stays short enough for the toast", msg.length < 450, true);
+  }
+  // 8) client timeout must stay above the query's own [timeout:25]: a slow but
+  // working mirror (maps.mail.ru answered in 21 s on 2026-12-17) must not be
+  // killed by the client first
+  check("endpoint timeout is 30 s, above the 25 s query timeout", ENDPOINT_TIMEOUT_MS, 30000);
+  check("describeXmlError keeps the <remark> error", describeXmlError('<osm><remark> runtime error: Query timed out in "query" at line 3 after 26 seconds. </remark></osm>').includes("runtime error: Query timed out"), true);
   globalThis.fetch = realFetch;
   console.log(fails ? `${fails} FAILED` : "ALL PASSED");
   process.exit(fails ? 1 : 0);

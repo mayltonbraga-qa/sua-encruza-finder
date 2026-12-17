@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.10.2** (2026-12-13). Versão em produção.
+**Versão atual: v1.10.3** (2026-12-17). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.10.1)
+## Totais desde o começo (v0.1.0 → v1.10.3)
 
-- **81 alterações**: 41 defeitos corrigidos, 18 funcionalidades novas, 22 melhorias.
+- **84 alterações**: 43 defeitos corrigidos, 18 funcionalidades novas, 23 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -26,7 +26,14 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.10.0 | 2026-12-11 | 0 | 1 | 5 | 6 |
 | 1.10.1 | 2026-12-12 | 4 | 2 | 2 | 8 |
 | 1.10.2 | 2026-12-13 | 4 | 0 | 1 | 5 |
-| **Total** | | **41** | **18** | **22** | **81** |
+| 1.10.3 | 2026-12-17 | 2 | 0 | 1 | 3 |
+| **Total** | | **43** | **18** | **23** | **84** |
+
+## v1.10.3 — 2026-12-17 — Overpass fora do ar: timeout, mensagem de erro e dados salvos
+
+- [Defeito] O tempo limite por servidor subiu de 20 s para 30 s: o maps.mail.ru respondeu uma consulta em 21 s e o app abortava antes de receber — a consulta permite 25 s, então o cliente tem que esperar mais que isso
+- [Defeito] A mensagem de erro mostrava o texto de licença do OpenStreetMap em vez da causa real (o banco de dados do overpass.private.coffee estava fora do ar) e era cortada no meio; agora mostra o erro real, resumido por servidor
+- [Melhoria] Quando o Overpass cai, o app mostra os últimos dados salvos no aparelho para áreas já buscadas, avisando que podem estar desatualizados, em vez de mostrar só o erro
 
 ## v1.10.2 — 2026-12-13 — Primeira impressão, desktop, contato e dados das ruas
 

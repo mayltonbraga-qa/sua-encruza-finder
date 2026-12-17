@@ -15,7 +15,7 @@ import { SHARE_IMAGE } from "@/lib/site";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findCrossings } from "@/lib/crossings.functions";
-import { fetchCrossings } from "@/lib/overpass";
+import { fetchCrossingsLocal } from "@/lib/crossings-local-cache";
 import { formatDistance, formatFound, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
 import { geocode, reverseGeocode } from "@/lib/geocode.functions";
 import type { parseSearchCity } from "@/lib/geocode-utils";
@@ -242,10 +242,16 @@ function HomePage() {
       if (r.ok) {
         data = r.crossings;
       } else {
-        // 2) fallback: ask Overpass directly from the device (works even if the server is blocked)
+        // 2) fallback: ask Overpass directly from the device (works even if the server is blocked).
+        // The direct search also keeps a local copy: when Overpass is down, areas already
+        // searched still show their last-known crossings instead of an error.
         console.warn("[crossings] servidor falhou, consultando direto:", r.reason);
         try {
-          data = await fetchCrossings(point, radius);
+          const direct = await fetchCrossingsLocal(point, radius, window.localStorage);
+          data = direct.crossings;
+          if (direct.source === "stale-cache") {
+            toast.message("Mostrando os últimos dados salvos — os servidores de mapa estão fora do ar no momento.");
+          }
         } catch (e2) {
           const direct = e2 instanceof Error ? e2.message : "falhou";
           throw new Error(`Servidor: ${r.reason} || Direto: ${direct}`);
