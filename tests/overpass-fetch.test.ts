@@ -89,6 +89,32 @@ const res = (status: number, body?: unknown) =>
   // killed by the client first
   check("endpoint timeout is 30 s, above the 25 s query timeout", ENDPOINT_TIMEOUT_MS, 30000);
   check("describeXmlError keeps the <remark> error", describeXmlError('<osm><remark> runtime error: Query timed out in "query" at line 3 after 26 seconds. </remark></osm>').includes("runtime error: Query timed out"), true);
+  // A hanging mirror must not prevent a healthy backup from answering.
+  {
+    let cancelled = false;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      if (!url.includes("overpass-api.de")) return res(200, good);
+      return new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => {
+          cancelled = true;
+          reject(new DOMException("Cancelled", "AbortError"));
+        }, { once: true });
+      });
+    }) as typeof fetch;
+    const r = await fetchCrossings(O, 500);
+    check("healthy backup wins and cancels the hanging mirror", [r.length, cancelled], [1, true]);
+  }
+  // An HTTP 200 without the required elements is not a successful empty search.
+  {
+    let n = 0;
+    globalThis.fetch = (async () => (++n === 1 ? res(200, { status: "unavailable" }) : res(200, good))) as typeof fetch;
+    const r = await fetchCrossings(O, 500);
+    check("malformed success response falls back to a valid mirror", [n, r.length], [2, 1]);
+    globalThis.fetch = (async () => res(200, null)) as typeof fetch;
+    let msg = "";
+    try { await fetchCrossings(O, 500); } catch (e) { msg = (e as Error).message; }
+    check("all invalid responses report failure, never an empty result", msg.includes("resposta inválida"), true);
+  }
   globalThis.fetch = realFetch;
   console.log(fails ? `${fails} FAILED` : "ALL PASSED");
   process.exit(fails ? 1 : 0);

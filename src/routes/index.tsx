@@ -86,6 +86,7 @@ function HomePage() {
   const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [crossings, setCrossings] = useState<Crossing[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searchProblem, setSearchProblem] = useState<string | null>(null);
   const [radius, setRadius] = useState<number>(DEFAULT_RADIUS);
   const [activeTypes, setActiveTypes] = useState<Set<CrossingType>>(new Set()); // empty = show every type
   const [onlyIsolated, setOnlyIsolated] = useState(false);
@@ -233,6 +234,9 @@ function HomePage() {
     const mine = latestSearch.current.next();
     const isLatest = () => latestSearch.current.isCurrent(mine);
     setLoading(true);
+    setSearchProblem(null);
+    setCrossings([]);
+    setSelected(null);
     try {
       // 1) our server (cached, keeps the user's IP away from Overpass)
       const r = await find({ data: { lat: point.lat, lng: point.lng, radius } }).catch(
@@ -241,6 +245,9 @@ function HomePage() {
       let data: Crossing[];
       if (r.ok) {
         data = r.crossings;
+        if (isLatest() && r.source === "stale-cache") {
+          setSearchProblem("Mostrando dados salvos desta região. Não foi possível atualizá-los agora.");
+        }
       } else {
         // 2) fallback: ask Overpass directly from the device (works even if the server is blocked).
         // The direct search also keeps a local copy: when Overpass is down, areas already
@@ -249,8 +256,8 @@ function HomePage() {
         try {
           const direct = await fetchCrossingsLocal(point, radius, window.localStorage);
           data = direct.crossings;
-          if (direct.source === "stale-cache") {
-            toast.message("Mostrando os últimos dados salvos — os servidores de mapa estão fora do ar no momento.");
+          if (isLatest() && direct.source === "stale-cache") {
+            setSearchProblem("Mostrando dados salvos desta região. Não foi possível atualizá-los agora.");
           }
         } catch (e2) {
           const direct = e2 instanceof Error ? e2.message : "falhou";
@@ -284,10 +291,8 @@ function HomePage() {
       }
     } catch (e) {
       if (!isLatest()) return;
-      const reason = e instanceof Error ? e.message : "";
-      toast.error("Erro ao consultar o mapa. Tente novamente em instantes.", {
-        description: reason ? reason.slice(0, 450) : undefined,
-      });
+      console.warn("[crossings] consulta indisponível", e);
+      setSearchProblem("A busca está temporariamente indisponível. Tente novamente em instantes.");
     } finally {
       if (isLatest()) setLoading(false);
     }
@@ -487,6 +492,15 @@ function HomePage() {
           </span>
         </div>
 
+        {searchProblem && (
+          <div role="status" className="mt-3 rounded-xl border border-border bg-card p-3">
+            <p className="text-sm text-muted-foreground">{searchProblem}</p>
+            <Button variant="outline" className="mt-2" disabled={loading} onClick={() => void search(center, true)}>
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+
         {/* Filtros ficam aqui, logo abaixo do título, em vez de flutuar sobre o mapa */}
         {center && (
           <Button
@@ -564,7 +578,7 @@ function HomePage() {
           )}
         </Button>
 
-        {visible.length === 0 && !loading && (
+        {visible.length === 0 && !loading && !searchProblem && (
           <p className="text-sm text-muted-foreground py-8 text-center">
             {center
               ? "Ajuste os filtros ou amplie o raio para encontrar mais encruzilhadas."

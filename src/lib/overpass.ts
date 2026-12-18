@@ -243,45 +243,63 @@ export async function fetchCrossings(
   // Query a bit wider than we report, so busy roads just outside the area are still seen.
   const query = buildQuery(center, radiusMeters + BUSY_BUFFER_M);
 
-  let data: OsmResponse | undefined;
+  // Hedge slow mirrors instead of waiting up to 30 seconds on each in sequence.
+  // A quick first answer avoids the other requests; the winner cancels the rest.
+  const winner = new AbortController();
   const errors: string[] = [];
-  // Public Overpass servers refuse anonymous clients; browsers add their own User-Agent,
-  // servers (our backend) must identify themselves.
   const headers: Record<string, string> = {
     "Content-Type": "application/x-www-form-urlencoded",
     Accept: "application/json",
   };
   if (typeof window === "undefined") headers["User-Agent"] = "SuaEncruza/1.0 (app de encruzilhadas; Brasil)";
 
-  for (const url of ENDPOINTS) {
-    const host = new URL(url).hostname;
+  const attempts = ENDPOINTS.map(async (url, index): Promise<OsmResponse> => {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), ENDPOINT_TIMEOUT_MS);
+    const cancel = () => ctrl.abort();
+    winner.signal.addEventListener("abort", cancel, { once: true });
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
+      if (index > 0) {
+        await new Promise<void>((resolve, reject) => {
+          const stop = () => { clearTimeout(delay); reject(new Error("cancelado")); };
+          const delay = setTimeout(() => {
+            ctrl.signal.removeEventListener("abort", stop);
+            resolve();
+          }, index * 1500);
+          ctrl.signal.addEventListener("abort", stop, { once: true });
+        });
+      }
+      timer = setTimeout(() => ctrl.abort(), ENDPOINT_TIMEOUT_MS);
       const res = await fetch(url, {
-        method: "POST",
-        headers,
-        body: "data=" + encodeURIComponent(query),
-        signal: ctrl.signal,
+        method: "POST", headers,
+        body: "data=" + encodeURIComponent(query), signal: ctrl.signal,
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
       if (text.trimStart().startsWith("<")) throw new Error(describeXmlError(text));
       const json = JSON.parse(text) as OsmResponse & { remark?: string };
-      // Overpass answers 200 with a partial result when it runs out of time/memory.
+      if (!json || !Array.isArray(json.elements)) throw new Error("resposta inválida");
       if (json.remark && /runtime error|timed out|out of memory/i.test(json.remark)) {
         throw new Error("resposta incompleta");
       }
-      data = json;
-      break;
+      return json;
     } catch (e) {
       const why = e instanceof Error ? (e.name === "AbortError" ? "tempo esgotado" : e.message) : "erro";
-      errors.push(`${host}: ${why}`);
+      errors[index] = `${new URL(url).hostname}: ${why}`;
+      throw e;
     } finally {
       clearTimeout(timer);
+      winner.signal.removeEventListener("abort", cancel);
     }
+  });
+  let data: OsmResponse;
+  try {
+    data = await Promise.any(attempts);
+  } catch {
+    throw new Error(`Overpass indisponível (${errors.join("; ")})`);
+  } finally {
+    winner.abort();
   }
-  if (!data) throw new Error(`Overpass indisponível (${errors.join("; ")})`);
 
   return detectCrossings(data.elements, center, Math.min(radiusMeters, MAX_RADIUS_M), limit);
 }

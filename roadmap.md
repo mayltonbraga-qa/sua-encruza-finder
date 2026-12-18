@@ -1,5 +1,9 @@
 # Tasks
 
+- [x] Compare the newly attached v1.10.2 ZIP without importing it: it retains the old technical error and lacks the incoming v1.10.3 timeout/local-fallback changes; favorite-removal confirmation is preserved.
+- [x] Check the GitHub update: incoming commit 146df85 (v1.10.3) matches the synchronized code-storage main branch. A direct GitHub API connection is unavailable, so provider-side status cannot be independently confirmed here.
+- [x] Preserve incoming v1.10.3 changes; hedge slow mirrors, reject malformed responses and show a clear retry state without technical dumps or unrelated old results. All 20 standalone scripts passed; isolated desktop/mobile browser checks verified failure, retry and labeled stale results. A real query still failed externally (HTTP 502/504 and a broken provider database); Google imagery and published behavior were not verified. Save these changes for Git synchronization; no publication requested in this step.
+
 - [x] Integrate the v1.10.2 archive while preserving favorite-removal confirmation, Como chegar, approved sharing image/metadata, privacy protections and local reports.
 - [x] All 19 standalone test scripts passed; browser checks verified city shortcuts, shared address search, compact details and privacy contact at desktop/mobile sizes. Real crossing retrieval was limited by external service errors, and Google imagery is unauthorized on localhost. Save the integration for GitHub synchronization and request publication after basic security checks. The independent review received an empty diff and did not validate the imported changes.
 
