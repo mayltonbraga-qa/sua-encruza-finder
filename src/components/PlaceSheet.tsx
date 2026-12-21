@@ -22,9 +22,11 @@ interface Props {
   crossing: Crossing | null;
   onClose: () => void;
   onFavoriteChange?: () => void;
+  savedFavoriteId?: string;
+  savedName?: string;
 }
 
-export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
+export function PlaceSheet({ crossing, onClose, onFavoriteChange, savedFavoriteId, savedName }: Props) {
   const reverse = useServerFn(reverseGeocode);
   const [address, setAddress] = useState<string | null>(null);
   const [area, setArea] = useState<string | null>(null);
@@ -36,7 +38,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
   useEffect(() => {
     setAddress(null);
     setArea(null);
-    setFavId(null);
+    setFavId(savedFavoriteId ?? null);
     if (!crossing) return;
     // `cancelled` guards against late answers: without it, the reply for a crossing opened
     // earlier could overwrite the one on screen (showing another street's address).
@@ -55,7 +57,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
     )
       .then((a) => !cancelled && setArea(a))
       .finally(() => !cancelled && setAreaLoading(false));
-    supabase.auth.getSession().then(({ data }) => {
+    if (!savedFavoriteId) supabase.auth.getSession().then(({ data }) => {
       const user = data.session?.user;
       if (cancelled || !user) return;
       supabase
@@ -69,7 +71,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [crossing, reverse, areaTry]);
+  }, [crossing, reverse, areaTry, savedFavoriteId]);
 
   if (!crossing) return null;
 
@@ -145,7 +147,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
             )}
           </div>
           <SheetTitle className="font-display text-2xl text-foreground leading-tight">
-            {crossingTitle(crossing)}
+            {crossing.streets.length ? crossingTitle(crossing) : savedName ?? crossingTitle(crossing)}
           </SheetTitle>
           <p className="text-sm text-muted-foreground flex items-start gap-1.5">
             <MapPin className="h-3.5 w-3.5 mt-0.5 shrink-0 text-gold" />
@@ -178,11 +180,11 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
           </div>
         </div>
 
-        {crossing.traffic && (
+        {(crossing.traffic || savedFavoriteId) && (
           <div className="px-5 mt-4">
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Movimento estimado</div>
             <div className="text-sm">
-              <span className={`font-medium ${TRAFFIC_CLASS[crossing.traffic]}`}>{TRAFFIC_LABEL[crossing.traffic]}</span>
+              {crossing.traffic ? <span className={`font-medium ${TRAFFIC_CLASS[crossing.traffic]}`}>{TRAFFIC_LABEL[crossing.traffic]}</span> : <span className="text-muted-foreground">Não disponível no momento</span>}
             </div>
           </div>
         )}
@@ -233,7 +235,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange }: Props) {
           </p>
         </div>
 
-        <RatingSection key={crossing.id} osmNodeId={crossing.id} />
+        {crossing.id > 0 ? <RatingSection key={crossing.id} osmNodeId={crossing.id} /> : <p className="mx-5 mt-5 text-xs text-muted-foreground">Comentários indisponíveis para este favorito antigo. Encontre este local no mapa para salvá-lo novamente.</p>}
 
         <div className="pb-[max(env(safe-area-inset-bottom),1.25rem)]" />
       </SheetContent>

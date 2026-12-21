@@ -1,5 +1,7 @@
 # Tasks
 
+- [ ] Open saved favorites in the shared crossing details, enrich only the exact place, preserve route/removal actions and verify signed-in desktop/mobile behavior and provider-failure fallback.
+
 - [x] Improve home-page LCP: preload and prioritize the opening logo, remove its entrance opacity/scale delay, load map/detail code only when shown and make remote fonts non-render-blocking. All 20 standalone scripts passed; desktop/mobile checks confirmed opening with fonts blocked, address fallback, search recovery and compact details. Initial HTML exposes the prioritized logo without JS. Baseline home LCP p75 was 4102 ms (111 readings, Dec 11–18); real-visitor improvement requires publication and new readings. Existing duplicate-result warnings and Google imagery authorization in the preview remain outside this performance change.
 
 - [x] Compare the newly attached v1.10.2 ZIP without importing it: it retains the old technical error and lacks the incoming v1.10.3 timeout/local-fallback changes; favorite-removal confirmation is preserved.

@@ -1,14 +1,19 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { AppShell, ScreenHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { TYPE_SHORT } from "@/lib/crossings";
-import { Trash2, Navigation, Heart } from "lucide-react";
+import { TYPE_SHORT, type Crossing } from "@/lib/crossings";
+import { favoriteCrossing } from "@/lib/favorite-crossing";
+import { findCrossings } from "@/lib/crossings.functions";
+import { Trash2, Navigation, Heart, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/Logo";
 import { LoadingLogo } from "@/components/LoadingLogo";
 import { confirmFavoriteRemoval } from "@/lib/favorite-removal";
+
+const PlaceSheet = lazy(() => import("@/components/PlaceSheet").then((module) => ({ default: module.PlaceSheet })));
 
 interface FavRow {
   id: string;
@@ -40,6 +45,21 @@ function FavoritesPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [items, setItems] = useState<FavRow[] | null>(null);
   const [removing, setRemoving] = useState<string[]>([]);
+  const [selected, setSelected] = useState<FavRow | null>(null);
+  const [crossing, setCrossing] = useState<Crossing | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const find = useServerFn(findCrossings);
+
+  useEffect(() => {
+    if (!selected || selected.osm_node_id == null) return;
+    let cancelled = false;
+    find({ data: { lat: selected.latitude, lng: selected.longitude, radius: 500 } })
+      .then((result) => {
+        if (!cancelled && result.ok) setCrossing(favoriteCrossing(selected, result.crossings));
+      })
+      .catch(() => { /* The saved place remains usable when the map provider fails. */ });
+    return () => { cancelled = true; };
+  }, [selected, find]);
 
   useEffect(() => {
     let active = true;
@@ -58,7 +78,7 @@ function FavoritesPage() {
     load();
     const sub = supabase.auth.onAuthStateChange(() => load());
     return () => { active = false; sub.data.subscription.unsubscribe(); };
-  }, []);
+  }, [refreshTick]);
 
   async function remove(id: string) {
     if (removing.includes(id)) return;
@@ -113,7 +133,7 @@ function FavoritesPage() {
               const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${f.latitude},${f.longitude}&travelmode=walking`;
               return (
                 <li key={f.id} className="rounded-xl border border-border bg-card p-3">
-                  <div className="flex items-start gap-3">
+                  <button type="button" aria-label={`Ver detalhes de ${f.name ?? f.address ?? TYPE_SHORT[t]}`} onClick={() => { setCrossing(favoriteCrossing(f)); setSelected(f); }} className="flex w-full items-start gap-3 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <div className="h-10 w-10 grid place-items-center rounded-full border border-gold/40 bg-gold/10 text-gold text-xs font-display">
                       {t === "cruz" ? "✚" : t === "t" ? "T" : "✦"}
                     </div>
@@ -124,7 +144,8 @@ function FavoritesPage() {
                         <div className="text-xs text-muted-foreground truncate mt-0.5">{f.address}</div>
                       )}
                     </div>
-                  </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground mt-3" />
+                  </button>
                   <div className="grid grid-cols-2 gap-2 mt-3">
                     <a href={routeUrl} target="_blank" rel="noopener noreferrer">
                       <Button size="sm" variant="outline" className="w-full border-border">
@@ -141,6 +162,9 @@ function FavoritesPage() {
           </ul>
         )}
       </div>
+      {selected && crossing && <Suspense fallback={<div role="status" className="px-5 py-3 text-sm text-muted-foreground">Abrindo encruzilhada…</div>}>
+        <PlaceSheet crossing={crossing} savedFavoriteId={selected.id} savedName={selected.name ?? selected.address ?? TYPE_SHORT[crossing.type]} onClose={() => { setSelected(null); setCrossing(null); }} onFavoriteChange={() => { setSelected(null); setCrossing(null); setRefreshTick((value) => value + 1); }} />
+      </Suspense>}
     </AppShell>
   );
 }
