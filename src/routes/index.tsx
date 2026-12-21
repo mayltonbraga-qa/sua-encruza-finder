@@ -1,11 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/AppShell";
-import { CrossingMap } from "@/components/CrossingMap";
-import { PlaceSheet } from "@/components/PlaceSheet";
 import { Logo } from "@/components/Logo";
 import { LoadingLogo } from "@/components/LoadingLogo";
+import openingLogo from "@/assets/logo-512.webp.asset.json";
 import { InAppBrowserBanner } from "@/components/InAppBrowserBanner";
 import { CityChips } from "@/components/CityChips";
 import { HowItWorks } from "@/components/HowItWorks";
@@ -25,12 +24,15 @@ import { loadCenter, saveCenter } from "@/lib/last-center";
 import { SPLASH_MAX_MS, SPLASH_MIN_MS, splashDone } from "@/lib/splash";
 import { makeLatest } from "@/lib/latest";
 import { activeFilterCount, applyFilters, countByType, toggleType as toggleTypeIn } from "@/lib/filters";
-import { loadGoogleMaps } from "@/lib/google-maps";
 import { Search, Locate, Loader2, SlidersHorizontal, MapPin } from "lucide-react";
 import { toast } from "sonner";
 
+const CrossingMap = lazy(() => import("@/components/CrossingMap").then((m) => ({ default: m.CrossingMap })));
+const PlaceSheet = lazy(() => import("@/components/PlaceSheet").then((m) => ({ default: m.PlaceSheet })));
+
 export const Route = createFileRoute("/")({
   head: () => ({
+    links: [{ rel: "preload", as: "image", href: openingLogo.url, fetchPriority: "high" }],
     meta: [
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:type", content: "website" },
@@ -74,7 +76,6 @@ const TYPE_OPTIONS: { label: string; value: CrossingType }[] = [
 ];
 
 function HomePage() {
-  useEffect(() => { loadGoogleMaps().catch(() => {}); }, []); // start downloading the map during the opening screen
   const [minElapsed, setMinElapsed] = useState(false);
   const [maxElapsed, setMaxElapsed] = useState(false);
   useEffect(() => {
@@ -339,9 +340,9 @@ function HomePage() {
       <h1 className="sr-only">Sua Encruza: encontre encruzilhadas perto de você</h1>
       <InAppBrowserBanner />
       {!splashOut && (
-        <div className="fixed inset-0 z-[100] bg-gradient-night grid place-items-center animate-in fade-in">
-          <div className="flex flex-col items-center gap-4 animate-in zoom-in-95 duration-700">
-            <LoadingLogo size={160} label="Preparando o mapa" />
+        <div className="fixed inset-0 z-[100] bg-gradient-night grid place-items-center">
+          <div className="flex flex-col items-center gap-4">
+            <LoadingLogo size={160} label="Preparando o mapa" priority />
             <div className="text-center">
               <div className="font-display text-3xl text-gold">Sua Encruza</div>
               <div className="text-xs text-muted-foreground mt-1 italic">
@@ -378,13 +379,13 @@ function HomePage() {
 
       {/* Map area */}
       <div className={`relative h-[58dvh] ${!center ? "min-h-[620px]" : ""} overflow-hidden`}>
-        <CrossingMap
+        {splashOut && <Suspense fallback={<div className="absolute inset-0 bg-graphite" />}><CrossingMap
           center={center}
           idleView={BRAZIL_VIEW}
           crossings={visible}
           selectedId={selected?.id ?? null}
           onSelect={(c) => setSelected(c)}
-        />
+        /></Suspense>}
 
         {/* No position yet: ask, never assume a city */}
         {!center && (
@@ -621,7 +622,7 @@ function HomePage() {
         )}
       </section>
 
-      <PlaceSheet crossing={selected} onClose={() => setSelected(null)} />
+      {selected && <Suspense fallback={null}><PlaceSheet crossing={selected} onClose={() => setSelected(null)} /></Suspense>}
     </AppShell>
   );
 }

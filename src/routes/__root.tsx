@@ -93,7 +93,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Inter:wght@300;400;500;600;700&display=swap" },
+      { rel: "stylesheet", id: "app-fonts", media: "print", href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Inter:wght@300;400;500;600;700&display=swap" },
     ],
   }),
   shellComponent: RootShell,
@@ -113,6 +113,9 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // Paint immediately with the existing fallback fonts; activate the same brand
+  // fonts after hydration, without a render-blocking third-party stylesheet.
+  useEffect(() => { document.getElementById("app-fonts")?.setAttribute("media", "all"); }, []);
   useEffect(() => { initPwa(); }, []);
 
   // The "esqueci minha senha" e-mail link may open on any page: always end up on the new-password screen.

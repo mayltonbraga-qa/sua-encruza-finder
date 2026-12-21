@@ -7,7 +7,7 @@ import animation from "@/assets/loading-logo.mp4.asset.json";
  * ~68 KB instead of several MB). The still logo is shown first and whenever the video can't
  * play (slow network, unsupported browser, or the user asked the phone for less motion).
  */
-export function LoadingLogo({ size = 144, label = "Carregando" }: { size?: number; label?: string }) {
+export function LoadingLogo({ size = 144, label = "Carregando", priority = false }: { size?: number; label?: string; priority?: boolean }) {
   const [reduceMotion, setReduceMotion] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -40,6 +40,7 @@ export function LoadingLogo({ size = 144, label = "Carregando" }: { size?: numbe
         alt=""
         width={size}
         height={size}
+        fetchPriority={priority ? "high" : "auto"}
         decoding="async"
         draggable={false}
         className="absolute inset-0 h-full w-full select-none"
