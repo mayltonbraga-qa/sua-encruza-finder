@@ -6,6 +6,7 @@ import { Logo } from "@/components/Logo";
 import { LoadingLogo } from "@/components/LoadingLogo";
 import openingLogo from "@/assets/logo-512.webp.asset.json";
 import { InAppBrowserBanner } from "@/components/InAppBrowserBanner";
+import { CrossingMap } from "@/components/CrossingMap"; // tiny (1 KB): loading it apart only added a round trip before the map
 import { CityChips } from "@/components/CityChips";
 import { HowItWorks } from "@/components/HowItWorks";
 import { GEO_ATTEMPTS, describeGeoProblem, requestPosition, type GeoProblem } from "@/lib/geolocate";
@@ -21,18 +22,25 @@ import type { parseSearchCity } from "@/lib/geocode-utils";
 import { supabase } from "@/integrations/supabase/client";
 import { recordSearch } from "@/lib/history";
 import { loadCenter, saveCenter } from "@/lib/last-center";
-import { SPLASH_MAX_MS, SPLASH_MIN_MS, splashDone } from "@/lib/splash";
+import { SPLASH_MAX_MS, SPLASH_MIN_MS, splashDone, splashWait } from "@/lib/splash";
+import { loadGoogleMaps } from "@/lib/google-maps";
+import { mapPreloadScript } from "@/lib/map-preload";
 import { makeLatest } from "@/lib/latest";
 import { activeFilterCount, applyFilters, countByType, toggleType as toggleTypeIn } from "@/lib/filters";
 import { Search, Locate, Loader2, SlidersHorizontal, MapPin } from "lucide-react";
 import { toast } from "sonner";
 
-const CrossingMap = lazy(() => import("@/components/CrossingMap").then((m) => ({ default: m.CrossingMap })));
+/** Start downloading Google Maps while we still wait for a position, so it is ready when the position arrives. */
+const warmMap = () => { loadGoogleMaps().catch(() => {}); };
+// The opening screen belongs to the first page load, not to every return to the "Mapa" tab.
+let openingShown = false;
 const PlaceSheet = lazy(() => import("@/components/PlaceSheet").then((m) => ({ default: m.PlaceSheet })));
 
 export const Route = createFileRoute("/")({
   head: () => ({
     links: [{ rel: "preload", as: "image", href: openingLogo.url, fetchPriority: "high" }],
+    // Who already has a position downloads the map script together with the app, not after it.
+    scripts: [{ children: mapPreloadScript() }],
     meta: [
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:type", content: "website" },
@@ -60,8 +68,6 @@ export const Route = createFileRoute("/")({
 });
 
 
-// Still map of Brazil shown while there is no position (never a city we guessed).
-const BRAZIL_VIEW = { lat: -14.235, lng: -51.9253, zoom: 4 };
 const DEFAULT_RADIUS = 1000;
 const RADIUS_OPTIONS = [
   { label: "500 m", value: 500 },
@@ -76,15 +82,21 @@ const TYPE_OPTIONS: { label: string; value: CrossingType }[] = [
 ];
 
 function HomePage() {
-  const [minElapsed, setMinElapsed] = useState(false);
-  const [maxElapsed, setMaxElapsed] = useState(false);
+  const [minElapsed, setMinElapsed] = useState(openingShown);
+  const [maxElapsed, setMaxElapsed] = useState(openingShown);
   useEffect(() => {
-    const a = setTimeout(() => setMinElapsed(true), SPLASH_MIN_MS);
-    const b = setTimeout(() => setMaxElapsed(true), SPLASH_MAX_MS);
+    openingShown = true;
+    const sinceLoad = performance.now();
+    const minWait = splashWait(SPLASH_MIN_MS, sinceLoad);
+    if (minWait === 0) setMinElapsed(true);
+    const a = setTimeout(() => setMinElapsed(true), minWait);
+    const b = setTimeout(() => setMaxElapsed(true), splashWait(SPLASH_MAX_MS, sinceLoad));
     return () => { clearTimeout(a); clearTimeout(b); };
   }, []);
 
   const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
+  // Where the map opens while the GPS answers: the last position of this same person, never a guess.
+  const [lastView, setLastView] = useState<{ lat: number; lng: number; zoom: number } | null>(null);
   const [crossings, setCrossings] = useState<Crossing[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchProblem, setSearchProblem] = useState<string | null>(null);
@@ -100,10 +112,14 @@ function HomePage() {
     try {
       const v = window.localStorage.getItem("se.geoConsent");
       setGeoConsent(v === "granted" || v === "denied" ? v : "pending");
+      if (v === "granted") {
+        const last = loadCenter(window.localStorage);
+        if (last) setLastView({ ...last, zoom: 16 });
+      }
     } catch { /* Storage can be unavailable in private browsing. */ }
     setConsentLoaded(true);
   }, []);
-  // The opening screen ends when the map is ready (0.6 s at least, 2.5 s at most), not after a fixed 1.4 s.
+  // The opening screen ends when there is a position (0.6 s at least, 2.5 s at most, since the page load).
   const splashOut = splashDone({ minElapsed, maxElapsed, hasCenter: center !== null, geoConsent });
   const geo = useServerFn(geocode);
   const reverse = useServerFn(reverseGeocode);
@@ -140,6 +156,7 @@ function HomePage() {
       return;
     }
 
+    warmMap();
     setLocating(true);
     const toastId = toast.loading("Localizando você…", { description: "Procurando sua posição" });
     locateToast.current = toastId;
@@ -305,6 +322,7 @@ function HomePage() {
   const onSearchAddress = async (override?: string) => {
     const text = (typeof override === "string" ? override : query).trim();
     if (!text) return;
+    warmMap();
     setLoading(true);
     try {
       const r = await geo({ data: { q: text } });
@@ -378,14 +396,20 @@ function HomePage() {
       )}
 
       {/* Map area */}
-      <div className={`relative h-[58dvh] ${!center ? "min-h-[620px]" : ""} overflow-hidden`}>
-        {splashOut && <Suspense fallback={<div className="absolute inset-0 bg-graphite" />}><CrossingMap
-          center={center}
-          idleView={BRAZIL_VIEW}
-          crossings={visible}
-          selectedId={selected?.id ?? null}
-          onSelect={(c) => setSelected(c)}
-        /></Suspense>}
+      <div className={`relative h-[58dvh] ${center ? "" : locating && geoConsent === "granted" ? "min-h-[340px]" : "min-h-[620px]"} overflow-hidden`}>
+        {center || lastView ? (
+          <CrossingMap
+            center={center}
+            idleView={lastView ?? undefined}
+            crossings={visible}
+            selectedId={selected?.id ?? null}
+            onSelect={setSelected}
+          />
+        ) : (
+          // Still map of Brazil: a small local drawing, so Google Maps only loads when there is a place to show.
+          // Invisible behind the opening screen, so load-time readings only count what people really see.
+          <img src="/brazil-map.svg" alt="" aria-hidden="true" draggable={false} className={`absolute inset-0 h-full w-full object-cover ${splashOut ? "" : "invisible"}`} />
+        )}
 
         {/* No position yet: ask, never assume a city */}
         {!center && (
@@ -477,7 +501,7 @@ function HomePage() {
       </div>
 
       {/* List */}
-      <section className="px-4 pt-4">
+      <section className={`px-4 pt-4 ${splashOut ? "" : "invisible"}`}>
         {!center ? (
           <HowItWorks />
         ) : (

@@ -7,28 +7,35 @@ declare global {
 
 let loadPromise: Promise<typeof window.google> | null = null;
 
+/** Address of the Maps script, or null without a key. One source, so the early preload always matches. */
+export function googleMapsUrl(): string | null {
+  const key = import.meta.env?.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY as string | undefined;
+  const channel = import.meta.env?.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_TRACKING_ID as string | undefined;
+  if (!key) return null;
+  const params = new URLSearchParams({
+    key,
+    loading: "async",
+    callback: "__initSuaEncruzaMap",
+    libraries: "places",
+    language: "pt-BR",
+    region: "BR",
+  });
+  if (channel) params.set("channel", channel);
+  return `https://maps.googleapis.com/maps/api/js?${params.toString()}`;
+}
+
 export function loadGoogleMaps(): Promise<typeof window.google> {
   if (typeof window === "undefined") return Promise.reject(new Error("SSR"));
   if (window.google?.maps) return Promise.resolve(window.google);
   if (loadPromise) return loadPromise;
 
-  const key = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY as string | undefined;
-  const channel = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_TRACKING_ID as string | undefined;
-  if (!key) return Promise.reject(new Error("Google Maps key ausente"));
+  const url = googleMapsUrl();
+  if (!url) return Promise.reject(new Error("Google Maps key ausente"));
 
   loadPromise = new Promise((resolve, reject) => {
     window.__initSuaEncruzaMap = () => resolve(window.google!);
     const s = document.createElement("script");
-    const params = new URLSearchParams({
-      key,
-      loading: "async",
-      callback: "__initSuaEncruzaMap",
-      libraries: "places",
-      language: "pt-BR",
-      region: "BR",
-    });
-    if (channel) params.set("channel", channel);
-    s.src = `https://maps.googleapis.com/maps/api/js?${params.toString()}`;
+    s.src = url;
     s.async = true;
     s.defer = true;
     s.onerror = () => reject(new Error("Falha ao carregar Google Maps"));

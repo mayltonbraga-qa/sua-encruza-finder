@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.10.3** (2026-12-17). Versão em produção.
+**Versão atual: v1.10.4** (2026-12-22). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.10.3)
+## Totais desde o começo (v0.1.0 → v1.10.4)
 
-- **84 alterações**: 43 defeitos corrigidos, 18 funcionalidades novas, 23 melhorias.
+- **88 alterações**: 44 defeitos corrigidos, 18 funcionalidades novas, 26 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -27,7 +27,15 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.10.1 | 2026-12-12 | 4 | 2 | 2 | 8 |
 | 1.10.2 | 2026-12-13 | 4 | 0 | 1 | 5 |
 | 1.10.3 | 2026-12-17 | 2 | 0 | 1 | 3 |
-| **Total** | | **43** | **18** | **23** | **84** |
+| 1.10.4 | 2026-12-22 | 1 | 0 | 3 | 4 |
+| **Total** | | **44** | **18** | **26** | **88** |
+
+## v1.10.4 — 2026-12-22 — Página inicial mais rápida
+
+- [Defeito] O mapa do Google só começava a carregar depois da tela de abertura, e era ele o conteúdo principal que demorava; agora, para quem já tem uma posição, ele carrega junto com o app
+- [Melhoria] Sem posição, o mapa parado do Brasil passa a ser um desenho leve do próprio app (claro e escuro); o Google Maps só é carregado quando há um lugar para mostrar
+- [Melhoria] A tela de abertura conta o tempo desde o carregamento da página e não aparece de novo ao voltar para a aba Mapa; com o GPS permitido, o mapa já abre na última posição enquanto localiza
+- [Melhoria] Digitar na busca, abrir filtros ou tocar em uma encruzilhada não redesenha mais todos os marcadores do mapa
 
 ## v1.10.3 — 2026-12-17 — Overpass fora do ar: timeout, mensagem de erro e dados salvos
 

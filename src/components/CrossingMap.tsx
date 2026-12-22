@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { getMapStyle, loadGoogleMaps, prefersDark } from "@/lib/google-maps";
 import type { Crossing } from "@/lib/crossings";
 
@@ -16,11 +16,32 @@ interface Props {
 const COLORS_LIGHT: Record<Crossing["type"], string> = { cruz: "#44403C", t: "#DC2626", multipla: "#D97706" };
 const COLORS_DARK: Record<Crossing["type"], string> = { cruz: "#ECE7E2", t: "#F87171", multipla: "#FBBF24" };
 
-export function CrossingMap({ center, idleView, crossings, selectedId, onSelect, onCenterChange }: Props) {
+/** Icon + stacking of a marker. `key` changes only when the marker has to be redrawn. */
+function markerLook(g: any, type: Crossing["type"], isSel: boolean) {
+  const dark = prefersDark();
+  const cruz = type === "cruz";
+  return {
+    key: `${type}|${isSel}|${dark}`,
+    zIndex: isSel ? 500 : 100,
+    icon: {
+      path: cruz ? "M -1,-6 1,-6 1,-1 6,-1 6,1 1,1 1,6 -1,6 -1,1 -6,1 -6,-1 -1,-1 Z" : g.maps.SymbolPath.CIRCLE,
+      scale: cruz ? (isSel ? 2.2 : 1.6) : isSel ? 8 : 6,
+      fillColor: (dark ? COLORS_DARK : COLORS_LIGHT)[type],
+      fillOpacity: 0.95,
+      strokeColor: dark ? "#161615" : "#FAF9F7",
+      strokeWeight: 1.5,
+    },
+  };
+}
+
+// memo: typing in the search box re-renders the page, and must not touch the map or its markers.
+export const CrossingMap = memo(function CrossingMap({ center, idleView, crossings, selectedId, onSelect, onCenterChange }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const userMarkerRef = useRef<any>(null);
-  const markersRef = useRef<Map<number, any>>(new Map());
+  const markersRef = useRef<Map<number, { marker: any; look: string }>>(new Map());
+  // Crossings can arrive before the map does: draw them as soon as it exists.
+  const [mapReady, setMapReady] = useState(false);
   const resizeRef = useRef<ResizeObserver | null>(null);
 
   useEffect(() => () => resizeRef.current?.disconnect(), []);
@@ -52,6 +73,7 @@ export function CrossingMap({ center, idleView, crossings, selectedId, onSelect,
           headingInteractionEnabled: false,
           tiltInteractionEnabled: false,
         });
+        setMapReady(true);
         // Tiles stay blank when the map was sized while hidden/animating: tell it whenever its box changes.
         if (typeof ResizeObserver !== "undefined") {
           resizeRef.current?.disconnect();
@@ -110,46 +132,31 @@ export function CrossingMap({ center, idleView, crossings, selectedId, onSelect,
     const seen = new Set<number>();
     for (const c of crossings) {
       seen.add(c.id);
-      let m = markersRef.current.get(c.id);
-      const isSel = c.id === selectedId;
-      const color = (prefersDark() ? COLORS_DARK : COLORS_LIGHT)[c.type];
-      const stroke = prefersDark() ? "#161615" : "#FAF9F7";
-      if (!m) {
-        m = new g.maps.Marker({
+      const look = markerLook(g, c.type, c.id === selectedId);
+      const drawn = markersRef.current.get(c.id);
+      if (!drawn) {
+        const marker = new g.maps.Marker({
           position: { lat: c.lat, lng: c.lng },
           map,
-          icon: {
-            path: c.type === "cruz" ? "M -1,-6 1,-6 1,-1 6,-1 6,1 1,1 1,6 -1,6 -1,1 -6,1 -6,-1 -1,-1 Z" : g.maps.SymbolPath.CIRCLE,
-            scale: c.type === "cruz" ? (isSel ? 2.2 : 1.6) : isSel ? 8 : 6,
-            fillColor: color,
-            fillOpacity: 0.95,
-            strokeColor: stroke,
-            strokeWeight: 1.5,
-          },
-          zIndex: isSel ? 500 : 100,
+          icon: look.icon,
+          zIndex: look.zIndex,
         });
-        m.addListener("click", () => onSelect?.(c));
-        markersRef.current.set(c.id, m);
-      } else {
-        m.setIcon({
-          path: c.type === "cruz" ? "M -1,-6 1,-6 1,-1 6,-1 6,1 1,1 1,6 -1,6 -1,1 -6,1 -6,-1 -1,-1 Z" : g.maps.SymbolPath.CIRCLE,
-          scale: c.type === "cruz" ? (isSel ? 2.2 : 1.6) : isSel ? 8 : 6,
-          fillColor: color,
-          fillOpacity: 0.95,
-          strokeColor: stroke,
-          strokeWeight: 1.5,
-        });
-        m.setZIndex(isSel ? 500 : 100);
+        marker.addListener("click", () => onSelect?.(c));
+        markersRef.current.set(c.id, { marker, look: look.key });
+      } else if (drawn.look !== look.key) {
+        drawn.marker.setIcon(look.icon);
+        drawn.marker.setZIndex(look.zIndex);
+        drawn.look = look.key;
       }
     }
     // remove stale
-    for (const [id, m] of markersRef.current) {
+    for (const [id, { marker }] of markersRef.current) {
       if (!seen.has(id)) {
-        m.setMap(null);
+        marker.setMap(null);
         markersRef.current.delete(id);
       }
     }
-  }, [crossings, selectedId, onSelect]);
+  }, [crossings, selectedId, onSelect, mapReady]);
 
   useEffect(() => {
     if (!mapRef.current || !selectedId) return;
@@ -158,4 +165,4 @@ export function CrossingMap({ center, idleView, crossings, selectedId, onSelect,
   }, [selectedId, crossings]);
 
   return <div ref={ref} className="absolute inset-0 bg-graphite" />;
-}
+});
