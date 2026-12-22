@@ -112,7 +112,7 @@ check("on wide screens the frame is outlined and the sides get another tone", [s
 const home = read("src/routes/index.tsx");
 const map = read("src/components/CrossingMap.tsx");
 const chips = read("src/components/CityChips.tsx");
-check("home shows a still map of Brazil while there is no position", [home.includes("const BRAZIL_VIEW = { lat: -14.235"), home.includes("idleView={BRAZIL_VIEW}"), map.includes('gestureHandling: center ? "greedy" : "none"')], [true, true, true]);
+check("home shows a still map of Brazil while there is no position", [home.includes('src="/brazil-map.svg"'), fs.existsSync(path.join(root, "public/brazil-map.svg")), map.includes('gestureHandling: center ? "greedy" : "none"')], [true, true, true]);
 check("the map lets the user's marker wait for a real position", map.indexOf("if (!center) return;") > 0 && map.indexOf("if (!center) return;") < map.indexOf("userMarkerRef.current = new"), true);
 check("no '0 pontos' / disabled button without a position: 'Como funciona' comes first", [home.includes("{!center ? (\n          <HowItWorks />"), home.indexOf("<HowItWorks />") < home.indexOf("Encruzilhadas próximas")], [true, true]);
 check("the card covers the map softly (map still visible) and has city shortcuts in both states",

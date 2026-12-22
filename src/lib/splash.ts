@@ -5,6 +5,11 @@
 export const SPLASH_MIN_MS = 600;
 export const SPLASH_MAX_MS = 2500;
 
+/** The opening screen is painted before the app starts: count from the page load, not from hydration. */
+export function splashWait(limitMs: number, sincePageLoadMs: number): number {
+  return Math.max(0, limitMs - sincePageLoadMs);
+}
+
 export function splashDone(s: {
   minElapsed: boolean;
   maxElapsed: boolean;

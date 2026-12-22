@@ -30,5 +30,6 @@
 - Confirm the deleted favorite ID before changing list/detail state or reporting success; share the check so failed or denied deletions never appear successful.
 - Keep access-road exclusion and street-name cleanup in the pure street-label helper; renew crossing cache keys when detection or naming changes so old results cannot bypass these rules.
 - Keep content, bottom navigation and crossing details in the same centered mobile-width frame so desktop actions stay aligned.
-- Keep city shortcuts on the shared address-search path and show the idle Brazil map only before a real position so the app never guesses a user's city.
+- Keep city shortcuts on the shared address-search path and show the idle Brazil map (a local drawing, never Google Maps) only before a real position so the app never guesses a user's city.
+- Preload Google Maps from the page head only when a real position is expected, and keep CrossingMap props stable (it is memoized) so load time and typing stay fast.
 - Keep public contact details in site.ts so privacy links have one source of truth.
