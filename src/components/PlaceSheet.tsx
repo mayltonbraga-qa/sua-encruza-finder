@@ -212,7 +212,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, savedFavoriteI
         </div>
 
         {crossing.streets.length > 0 && (
-          <details key={crossing.id} className="group mx-5 mt-4 rounded-lg border border-border bg-secondary/40">
+          <details key={`streets-${crossing.id}`} className="group mx-5 mt-4 rounded-lg border border-border bg-secondary/40">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-3 text-xs font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
               Vias que se cruzam ({crossing.streets.length})
               <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
