@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.10.4** (2026-12-22). Versão em produção.
+**Versão atual: v1.10.5** (2026-12-24). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.10.4)
+## Totais desde o começo (v0.1.0 → v1.10.5)
 
-- **88 alterações**: 44 defeitos corrigidos, 18 funcionalidades novas, 26 melhorias.
+- **91 alterações**: 46 defeitos corrigidos, 18 funcionalidades novas, 27 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -28,7 +28,14 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.10.2 | 2026-12-13 | 4 | 0 | 1 | 5 |
 | 1.10.3 | 2026-12-17 | 2 | 0 | 1 | 3 |
 | 1.10.4 | 2026-12-22 | 1 | 0 | 3 | 4 |
-| **Total** | | **44** | **18** | **26** | **88** |
+| 1.10.5 | 2026-12-24 | 2 | 0 | 1 | 3 |
+| **Total** | | **46** | **18** | **27** | **91** |
+
+## v1.10.5 — 2026-12-24 — Busca de endereço: falha do provedor não é mais "não encontrado"
+
+- [Defeito] Quando o serviço de endereços falhava, o app dizia "Endereço não encontrado"; agora diz "Busca indisponível, tente de novo", e "não encontrado" só aparece quando o endereço realmente não existe
+- [Defeito] Os botões de cidade dependiam do serviço de endereços e paravam junto com ele; agora usam posições fixas
+- [Melhoria] O servidor registra no log o status e a mensagem de erro do serviço de endereços, sem a chave e sem o endereço buscado
 
 ## v1.10.4 — 2026-12-22 — Página inicial mais rápida
 
