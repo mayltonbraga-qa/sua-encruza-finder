@@ -75,10 +75,6 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, savedFavoriteI
 
   if (!crossing) return null;
 
-  const streetViewKey = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY as string | undefined;
-  const streetViewSrc = streetViewKey
-    ? `https://www.google.com/maps/embed/v1/streetview?key=${streetViewKey}&location=${crossing.lat},${crossing.lng}&heading=0&pitch=0&fov=90`
-    : null;
   const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${crossing.lat},${crossing.lng}&travelmode=walking`;
 
   async function toggleFavorite() {
@@ -228,10 +224,10 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, savedFavoriteI
         <div className="px-5 mt-4">
           <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Street View</div>
           <div className="relative aspect-video rounded-lg overflow-hidden border border-border bg-graphite">
-            <StreetViewPanel lat={crossing.lat} lng={crossing.lng} fallbackSrc={streetViewSrc} />
+            <StreetViewPanel lat={crossing.lat} lng={crossing.lng} />
           </div>
           <p className="text-[11px] text-muted-foreground mt-1.5">
-            A imagem é a foto mais próxima disponível, virada para a esquina. O ponto exato é o do mapa.
+            A imagem é a foto mais próxima disponível, virada para a esquina. O número da rua mostrado nela é aproximado; o ponto exato é o do mapa.
           </p>
         </div>
 

@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.10.5** (2026-12-24). Versão em produção.
+**Versão atual: v1.10.6** (2026-12-24). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.10.5)
+## Totais desde o começo (v0.1.0 → v1.10.6)
 
-- **91 alterações**: 46 defeitos corrigidos, 18 funcionalidades novas, 27 melhorias.
+- **92 alterações**: 46 defeitos corrigidos, 18 funcionalidades novas, 28 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -29,7 +29,12 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.10.3 | 2026-12-17 | 2 | 0 | 1 | 3 |
 | 1.10.4 | 2026-12-22 | 1 | 0 | 3 | 4 |
 | 1.10.5 | 2026-12-24 | 2 | 0 | 1 | 3 |
-| **Total** | | **46** | **18** | **27** | **91** |
+| 1.10.6 | 2026-12-24 | 0 | 0 | 1 | 1 |
+| **Total** | | **46** | **18** | **28** | **92** |
+
+## v1.10.6 — 2026-12-24 — Street View sem custo
+
+- [Melhoria] O Street View passa a usar a versão incorporada do Google, que não é cobrada; continua virado para a esquina e avisando quando não há imagem, mas volta a mostrar um número de rua, que é aproximado (a legenda avisa)
 
 ## v1.10.5 — 2026-12-24 — Busca de endereço: falha do provedor não é mais "não encontrado"
 
