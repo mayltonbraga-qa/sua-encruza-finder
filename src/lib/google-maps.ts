@@ -26,8 +26,9 @@ export function googleMapsUrl(): string | null {
 
 export function loadGoogleMaps(): Promise<typeof window.google> {
   if (typeof window === "undefined") return Promise.reject(new Error("SSR"));
-  if (window.google?.maps) return Promise.resolve(window.google);
+  // The pending load goes first: `google.maps` exists before `Map` does, and using it that early leaves the map blank.
   if (loadPromise) return loadPromise;
+  if (window.google?.maps?.Map) return Promise.resolve(window.google);
 
   const url = googleMapsUrl();
   if (!url) return Promise.reject(new Error("Google Maps key ausente"));
