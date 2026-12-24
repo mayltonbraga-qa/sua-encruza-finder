@@ -19,6 +19,7 @@ import { fetchCrossingsLocal } from "@/lib/crossings-local-cache";
 import { formatDistance, formatFound, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
 import { geocode, reverseGeocode } from "@/lib/geocode.functions";
 import type { parseSearchCity } from "@/lib/geocode-utils";
+import type { QuickCity } from "@/lib/quick-cities";
 import { supabase } from "@/integrations/supabase/client";
 import { recordSearch } from "@/lib/history";
 import { loadCenter, saveCenter } from "@/lib/last-center";
@@ -137,6 +138,7 @@ function HomePage() {
   useEffect(() => { setInApp(detectInAppBrowser(navigator.userAgent)); }, []);
   const listRef = useRef<HTMLUListElement>(null);
   const latestSearch = useRef(makeLatest());
+  const latestAddress = useRef(makeLatest());
 
   const locate = useCallback(() => {
     if (typeof window === "undefined") return;
@@ -319,21 +321,44 @@ function HomePage() {
   // Auto-search when center first set or radius changes
   useEffect(() => { if (center) search(center); }, [center, radius]);
 
-  const onSearchAddress = async (override?: string) => {
-    const text = (typeof override === "string" ? override : query).trim();
+  // Moves the map to a chosen place; the crossings search follows the new center.
+  const goTo = (place: { lat: number; lng: number }, label: string, municipality: ReturnType<typeof parseSearchCity>) => {
+    const point = { lat: place.lat, lng: place.lng };
+    searchCity.current = municipality ? { ...point, municipality } : null;
+    setCenter(point);
+    saveCenter(window.localStorage, point);
+    void recordSearch(supabase, { query: label, ...point });
+  };
+
+  const onSearchAddress = async () => {
+    const text = query.trim();
     if (!text) return;
     warmMap();
+    const mine = latestAddress.current.next();
+    const isLatest = () => latestAddress.current.isCurrent(mine);
     setLoading(true);
     try {
       const r = await geo({ data: { q: text } });
-      if (r.lat == null || r.lng == null) { toast.error("Endereço não encontrado"); return; }
-      searchCity.current = r.municipality ? { lat: r.lat, lng: r.lng, municipality: r.municipality } : null;
-      setCenter({ lat: r.lat, lng: r.lng });
-      saveCenter(window.localStorage, { lat: r.lat, lng: r.lng });
-      void recordSearch(supabase, { query: r.formatted ?? text, lat: r.lat, lng: r.lng });
+      if (!isLatest()) return; // another place was chosen meanwhile
+      if (r.status === "unavailable") toast.error("Busca indisponível, tente de novo");
+      else if (r.lat == null || r.lng == null) toast.error("Endereço não encontrado");
+      else goTo({ lat: r.lat, lng: r.lng }, r.formatted ?? text, r.municipality);
+    } catch (e) {
+      // Our own server did not answer (offline, for example).
+      console.warn("[geocode] servidor não respondeu", e);
+      if (isLatest()) toast.error("Busca indisponível, tente de novo");
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
+  };
+
+  // City buttons have fixed positions: they work even when the address search is down.
+  const goToCity = (c: QuickCity) => {
+    latestAddress.current.next(); // a slower address search must not move the map afterwards
+    const label = `${c.city}, ${c.state}`;
+    warmMap();
+    setQuery(label);
+    goTo(c, label, { city: c.city, state: c.state, country: "BR" });
   };
 
   const visible = useMemo(
@@ -439,7 +464,7 @@ function HomePage() {
                   <Button onClick={typeInstead} variant="ghost" className="mt-2 text-muted-foreground">
                     <Search className="h-4 w-4 mr-2" /> Digitar o endereço
                   </Button>
-                  <CityChips onPick={(city) => { setQuery(city); void onSearchAddress(city); }} />
+                  <CityChips onPick={goToCity} />
                 </>
               ) : (
                 <>
@@ -453,7 +478,7 @@ function HomePage() {
                   <Button onClick={locate} className="mt-4 bg-primary text-primary-foreground hover:bg-primary/90">
                     <Locate className="h-4 w-4 mr-2" /> Usar minha localização
                   </Button>
-                  <CityChips onPick={(city) => { setQuery(city); void onSearchAddress(city); }} />
+                  <CityChips onPick={goToCity} />
                 </>
               )}
             </div>
