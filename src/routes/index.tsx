@@ -15,14 +15,17 @@ import { SHARE_IMAGE } from "@/lib/site";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findCrossings } from "@/lib/crossings.functions";
-import { fetchCrossingsLocal } from "@/lib/crossings-local-cache";
-import { formatDistance, formatFound, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
+import { fetchCrossingsLocal, peekCrossingsLocal, saveCrossingsLocal } from "@/lib/crossings-local-cache";
+import { FINAL_LIMIT, within } from "@/lib/crossings-cache";
+import { alreadyShown, getMapSession, samePlace, sameResults, setMapSession, type ShownResults } from "@/lib/map-session";
+import { clearLoginReturn, peekLoginReturn, tabStorage, type LoginReturn } from "@/lib/login-return";
+import { formatDistance, formatFound, formatRadius, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
 import { geocode, reverseGeocode } from "@/lib/geocode.functions";
 import type { parseSearchCity } from "@/lib/geocode-utils";
 import type { QuickCity } from "@/lib/quick-cities";
 import { supabase } from "@/integrations/supabase/client";
 import { recordSearch } from "@/lib/history";
-import { loadCenter, saveCenter } from "@/lib/last-center";
+import { loadCenter, saveCenter, type Center } from "@/lib/last-center";
 import { SPLASH_MAX_MS, SPLASH_MIN_MS, splashDone, splashWait } from "@/lib/splash";
 import { loadGoogleMaps } from "@/lib/google-maps";
 import { mapPreloadScript } from "@/lib/map-preload";
@@ -70,6 +73,10 @@ export const Route = createFileRoute("/")({
 
 
 const DEFAULT_RADIUS = 1000;
+/** The person gets an answer (results, saved results or an error) within this time. */
+const ANSWER_LIMIT_MS = 13000;
+const SAVED_DATA = "Mostrando dados salvos desta região. Não foi possível atualizá-los agora.";
+const NO_CROSSINGS: Crossing[] = [];
 const RADIUS_OPTIONS = [
   { label: "500 m", value: 500 },
   { label: "1 km", value: 1000 },
@@ -95,20 +102,40 @@ function HomePage() {
     return () => { clearTimeout(a); clearTimeout(b); };
   }, []);
 
-  const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
+  // What this tab was showing before a visit to another one (null on the first load).
+  const [before] = useState(getMapSession);
+  const [center, setCenter] = useState<Center | null>(before?.center ?? null);
   // Where the map opens while the GPS answers: the last position of this same person, never a guess.
   const [lastView, setLastView] = useState<{ lat: number; lng: number; zoom: number } | null>(null);
-  const [crossings, setCrossings] = useState<Crossing[]>([]);
+  // The results on screen together with the place and radius they belong to.
+  const [shown, setShown] = useState<ShownResults | null>(before?.shown ?? null);
+  const shownRef = useRef(shown);
+  const show = useCallback((next: ShownResults | null) => {
+    const cur = shownRef.current;
+    // Same answer again: keep the list as it is, so it does not jump back to the top 50.
+    const same = next && cur && sameResults(cur.crossings, next.crossings);
+    shownRef.current = same ? { ...next, crossings: cur.crossings } : next;
+    setShown(shownRef.current);
+  }, []);
+  const crossings = shown?.crossings ?? NO_CROSSINGS;
+  const failedRadius = useRef<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [searchProblem, setSearchProblem] = useState<string | null>(null);
-  const [radius, setRadius] = useState<number>(DEFAULT_RADIUS);
-  const [activeTypes, setActiveTypes] = useState<Set<CrossingType>>(new Set()); // empty = show every type
-  const [onlyIsolated, setOnlyIsolated] = useState(false);
+  const [radius, setRadius] = useState<number>(before?.radius ?? DEFAULT_RADIUS);
+  const [activeTypes, setActiveTypes] = useState<ReadonlySet<CrossingType>>(before?.types ?? new Set()); // empty = show every type
+  const [onlyIsolated, setOnlyIsolated] = useState(before?.onlyIsolated ?? false);
   const [selected, setSelected] = useState<Crossing | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(before?.query ?? "");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [geoConsent, setGeoConsent] = useState<"pending" | "granted" | "denied">("pending");
   const [consentLoaded, setConsentLoaded] = useState(false);
+  // Back from signing in: reopen the crossing the visitor was looking at.
+  const resume = useRef<LoginReturn | null>(null);
+  useEffect(() => {
+    resume.current = peekLoginReturn(tabStorage());
+    clearLoginReturn(tabStorage());
+    if (resume.current) setSelected(resume.current.crossing);
+  }, []);
   useEffect(() => {
     try {
       const v = window.localStorage.getItem("se.geoConsent");
@@ -242,57 +269,59 @@ function HomePage() {
       return;
     }
     if (!consentLoaded) return;
+    if (center) return; // coming back to this tab: stay where the person was
+    if (resume.current) {
+      setCenter(resume.current.center ?? { lat: resume.current.crossing.lat, lng: resume.current.crossing.lng });
+      return;
+    }
     if (geoConsent === "granted") locate();
     else if (geoConsent === "denied") setCenter((c) => c ?? loadCenter(window.localStorage));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlSearch.lat, urlSearch.lng, consentLoaded]);
 
-  const search = useCallback(async (c?: { lat: number; lng: number } | null, announce = false) => {
-    const point = c ?? center;
-    if (!point) return;
-    // Several searches can overlap (each takes 5-13 s): only the newest may update the screen.
+  const search = useCallback(async (point: Center, wanted: number, announce = false) => {
+    // Several searches can overlap: only the newest may update the screen.
     const mine = latestSearch.current.next();
     const isLatest = () => latestSearch.current.isCurrent(mine);
     setLoading(true);
     setSearchProblem(null);
-    setCrossings([]);
-    setSelected(null);
-    try {
-      // 1) our server (cached, keeps the user's IP away from Overpass)
-      const r = await find({ data: { lat: point.lat, lng: point.lng, radius } }).catch(
+    failedRadius.current = null;
+    // The same place keeps its results until the new ones arrive; another place starts empty.
+    if (shownRef.current && !samePlace(shownRef.current, point)) {
+      show(null);
+      setSelected(null);
+    }
+
+    // 1) our server (cached, keeps the user's IP away from Overpass)
+    // 2) fallback: ask Overpass directly from the device (works even if the server is blocked)
+    const answer = (async () => {
+      const r = await find({ data: { lat: point.lat, lng: point.lng, radius: wanted } }).catch(
         (e: unknown) => ({ ok: false as const, reason: e instanceof Error ? e.message : "servidor indisponível" }),
       );
-      let data: Crossing[];
       if (r.ok) {
-        data = r.crossings;
-        if (isLatest() && r.source === "stale-cache") {
-          setSearchProblem("Mostrando dados salvos desta região. Não foi possível atualizá-los agora.");
-        }
-      } else {
-        // 2) fallback: ask Overpass directly from the device (works even if the server is blocked).
-        // The direct search also keeps a local copy: when Overpass is down, areas already
-        // searched still show their last-known crossings instead of an error.
-        console.warn("[crossings] servidor falhou, consultando direto:", r.reason);
-        try {
-          const direct = await fetchCrossingsLocal(point, radius, window.localStorage);
-          data = direct.crossings;
-          if (isLatest() && direct.source === "stale-cache") {
-            setSearchProblem("Mostrando dados salvos desta região. Não foi possível atualizá-los agora.");
-          }
-        } catch (e2) {
-          const direct = e2 instanceof Error ? e2.message : "falhou";
-          throw new Error(`Servidor: ${r.reason} || Direto: ${direct}`);
-        }
+        // Kept on the device too, so the same search opens at once next time.
+        if (r.crossings.length > 0 && r.source !== "stale-cache") void saveCrossingsLocal(point, wanted, r.crossings);
+        return { crossings: r.crossings, stale: r.source === "stale-cache" };
       }
-      if (!isLatest()) return; // an older search finishing late
-      setCrossings(data);
+      console.warn("[crossings] servidor falhou, consultando direto:", r.reason);
+      try {
+        const direct = await fetchCrossingsLocal(point, wanted, window.localStorage);
+        return { crossings: direct.crossings, stale: direct.source === "stale-cache" };
+      } catch (e2) {
+        throw new Error(`Servidor: ${r.reason} || Direto: ${e2 instanceof Error ? e2.message : "falhou"}`);
+      }
+    })();
+
+    const apply = (data: Crossing[], stale: boolean) => {
+      show({ crossings: data, point, radius: wanted, at: stale ? 0 : Date.now() });
+      setSearchProblem(stale ? SAVED_DATA : null);
       // Count completed searches without delaying results or exposing the address/position.
       void (async () => {
         try {
           const cached = searchCity.current;
           const municipality = cached?.lat === point.lat && cached.lng === point.lng
             ? cached.municipality
-            : (await reverse({ data: point })).municipality;
+            : (await reverse({ data: { lat: point.lat, lng: point.lng } })).municipality;
           if (!isLatest() || !municipality) return;
           searchCity.current = { ...point, municipality };
           window.__lovableEvents?.track?.("project.crossing_city_searched", {
@@ -302,24 +331,86 @@ function HomePage() {
           });
         } catch { /* Analytics must never interrupt a usable search. */ }
       })();
+    };
+
+    try {
+      const limited = within(answer, ANSWER_LIMIT_MS);
+      limited.catch(() => {}); // handled below, after the saved copy is on screen
+      const saved = await peekCrossingsLocal(point, wanted);
+      if (!isLatest()) return;
+      if (saved && !(shownRef.current?.radius === wanted && samePlace(shownRef.current, point))) {
+        show({ crossings: saved, point, radius: wanted, at: 0 });
+      }
+      const { crossings: data, stale } = await limited;
+      if (!isLatest()) return; // an older search finishing late
+      apply(data, stale);
       if (data.length === 0) {
         toast.message("Nenhuma encruzilhada encontrada neste raio.");
       } else if (announce) {
         // The button was pressed: confirm it worked and bring the results into view.
-        toast.success(formatFound(data.length, radius));
+        toast.success(formatFound(data.length, wanted));
         requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
       }
     } catch (e) {
       if (!isLatest()) return;
       console.warn("[crossings] consulta indisponível", e);
-      setSearchProblem("A busca está temporariamente indisponível. Tente novamente em instantes.");
+      const kept = shownRef.current;
+      if (!kept) {
+        setSearchProblem("A busca está temporariamente indisponível. Tente novamente em instantes.");
+      } else if (kept.radius === wanted) {
+        setSearchProblem(SAVED_DATA);
+      } else {
+        // The selector must say what is really on screen; "Tentar novamente" asks for the failed one.
+        failedRadius.current = wanted;
+        setRadius(kept.radius);
+        setSearchProblem(`Não foi possível buscar em até ${formatRadius(wanted)} agora. Mantivemos os resultados de ${formatRadius(kept.radius)}.`);
+      }
+      // A slow server may still answer: use it if nothing better is on screen.
+      answer.then((late) => {
+        if (isLatest() && (!shownRef.current || shownRef.current.radius === wanted)) apply(late.crossings, late.stale);
+      }).catch(() => { /* already reported */ });
     } finally {
       if (isLatest()) setLoading(false);
     }
-  }, [center, radius, find, reverse]);
+  }, [find, reverse, show]);
 
-  // Auto-search when center first set or radius changes
-  useEffect(() => { if (center) search(center); }, [center, radius]);
+  /** Searches only when the answer is not already on screen (coming back to this tab, for example). */
+  const request = useCallback((point: Center, wanted: number) => {
+    if (!alreadyShown(shownRef.current, point, wanted)) {
+      void search(point, wanted);
+      return;
+    }
+    latestSearch.current.next(); // a search still running must not replace it
+    setLoading(false);
+    setSearchProblem(null);
+  }, [search]);
+
+  // Auto-search when the center is set. Changing the radius searches in changeRadius.
+  useEffect(() => { if (center) request(center, radius); }, [center, request]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const changeRadius = (r: number) => {
+    if (r === radius) return;
+    setRadius(r);
+    if (center) request(center, r);
+  };
+
+  const retry = () => {
+    if (!center) return;
+    const wanted = failedRadius.current ?? radius;
+    setRadius(wanted);
+    void search(center, wanted, true);
+  };
+
+  const clearFilters = () => {
+    setActiveTypes(new Set());
+    setOnlyIsolated(false);
+    changeRadius(DEFAULT_RADIUS);
+  };
+
+  // Remembered while the app is open, for the return from Favoritos and Perfil.
+  useEffect(() => {
+    setMapSession({ center, query, radius, types: activeTypes, onlyIsolated, shown });
+  }, [center, query, radius, activeTypes, onlyIsolated, shown]);
 
   // Moves the map to a chosen place; the crossings search follows the new center.
   const goTo = (place: { lat: number; lng: number }, label: string, municipality: ReturnType<typeof parseSearchCity>) => {
@@ -365,6 +456,7 @@ function HomePage() {
     () => applyFilters(crossings, { types: activeTypes, onlyIsolated }),
     [crossings, activeTypes, onlyIsolated],
   );
+  const reach = crossings[crossings.length - 1]?.distanceMeters ?? 0;
   const typeCounts = useMemo(() => countByType(crossings, onlyIsolated), [crossings, onlyIsolated]);
 
   const geoMessage = geoProblem ? describeGeoProblem(geoProblem, inApp) : null;
@@ -373,8 +465,8 @@ function HomePage() {
   const activeFilters = activeFilterCount({ types: activeTypes, onlyIsolated }, radius, DEFAULT_RADIUS);
 
   // The list shows 50 at a time (the counter above counts all of them).
-  const [shown, setShown] = useState(50);
-  useEffect(() => setShown(50), [crossings, activeTypes, onlyIsolated]);
+  const [pageSize, setPageSize] = useState(50);
+  useEffect(() => setPageSize(50), [crossings, activeTypes, onlyIsolated]);
 
   const toggleType = (t: CrossingType) => setActiveTypes((cur) => toggleTypeIn(cur, t));
 
@@ -542,10 +634,17 @@ function HomePage() {
           </span>
         </div>
 
+        {/* In a city the 200 nearest fit in a small circle: say so, or a wider radius looks broken. */}
+        {shown && crossings.length >= FINAL_LIMIT && reach < shown.radius * 0.95 && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Mostrando as {FINAL_LIMIT} mais próximas, todas em até {formatDistance(reach)}.
+          </p>
+        )}
+
         {searchProblem && (
           <div role="status" className="mt-3 rounded-xl border border-border bg-card p-3">
             <p className="text-sm text-muted-foreground">{searchProblem}</p>
-            <Button variant="outline" className="mt-2" disabled={loading} onClick={() => void search(center, true)}>
+            <Button variant="outline" className="mt-2" disabled={loading} onClick={retry}>
               Tentar novamente
             </Button>
           </div>
@@ -589,18 +688,15 @@ function HomePage() {
                   </Button>
                 );
               })}
-              {activeTypes.size > 0 && (
-                <Button variant="outline" size="sm" type="button" onClick={() => setActiveTypes(new Set())} className="text-xs px-2 py-1.5 text-muted-foreground underline underline-offset-2">
-                  Limpar
-                </Button>
-              )}
             </div>
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Raio de busca</div>
             <div className="flex gap-2 mb-3">
               {RADIUS_OPTIONS.map((o) => (
                 <Button variant="outline" size="sm"
                   key={o.value}
-                  onClick={() => setRadius(o.value)}
+                  type="button"
+                  aria-pressed={radius === o.value}
+                  onClick={() => changeRadius(o.value)}
                   className={`text-xs px-3 py-1.5 rounded-full border transition ${radius === o.value ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}
                 >
                   {o.label}
@@ -611,13 +707,18 @@ function HomePage() {
               <input type="checkbox" checked={onlyIsolated} onChange={(e) => setOnlyIsolated(e.target.checked)} className="accent-[var(--primary)]" />
               Apenas locais com pouca movimentação
             </label>
+            {activeFilters > 0 && (
+              <Button variant="outline" size="sm" type="button" onClick={clearFilters} className="mt-3 text-xs text-muted-foreground underline underline-offset-2">
+                Limpar
+              </Button>
+            )}
           </div>
         )}
 
         <div className="divider-gold my-3" />
 
         <Button
-          onClick={() => search(undefined, true)}
+          onClick={() => { if (center) void search(center, radius, true); }}
           disabled={loading || !center}
           className="w-full mb-3 h-14 text-base font-semibold tracking-wide uppercase bg-brand hover:bg-brand/90 text-brand-foreground shadow-altar"
         >
@@ -636,8 +737,8 @@ function HomePage() {
           </p>
         )}
 
-        <ul ref={listRef} aria-busy={loading} className={`flex flex-col gap-2 scroll-mt-4 transition-opacity ${loading && crossings.length > 0 ? "opacity-50" : ""}`}>
-          {visible.slice(0, shown).map((c) => (
+        <ul ref={listRef} aria-busy={loading} className={`flex flex-col gap-2 scroll-mt-4 transition-opacity ${loading && shown && shown.radius !== radius ? "opacity-50" : ""}`}>
+          {visible.slice(0, pageSize).map((c) => (
             <li key={c.id}>
               <button
                 onClick={() => setSelected(c)}
@@ -662,9 +763,9 @@ function HomePage() {
             </li>
           ))}
         </ul>
-        {visible.length > shown && (
-          <Button variant="outline" onClick={() => setShown((n) => n + 50)} className="w-full mt-3">
-            Mostrar mais ({visible.length - shown} restantes)
+        {visible.length > pageSize && (
+          <Button variant="outline" onClick={() => setPageSize((n) => n + 50)} className="w-full mt-3">
+            Mostrar mais ({visible.length - pageSize} restantes)
           </Button>
         )}
                 </>

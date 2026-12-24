@@ -12,6 +12,15 @@ export const SNAP_MARGIN_M = 220;
 export const CACHE_LIMIT = 400;
 export const FINAL_LIMIT = 200;
 
+/**
+ * The screen shows the FINAL_LIMIT nearest crossings. In a city those all fit well inside 1 km,
+ * so a 5 km search asks for 1 km first and only widens when there are not enough: the whole
+ * 5 km circle (~80 km² of streets) is too heavy for the public Overpass servers.
+ */
+const WIDE_STEPS = [1000, 2500, 5000] as const;
+/** An expired copy is shown after waiting this long for a fresh answer. */
+export const STALE_AFTER_MS = 8000;
+
 const DAY = 24 * 60 * 60 * 1000;
 export const TTL_MS = 30 * DAY; // roads rarely change
 export const TTL_EMPTY_MS = 1 * DAY; // an empty answer may be a glitch: retry sooner
@@ -51,16 +60,74 @@ export interface Deps {
   fetcher: (center: LatLng, radius: number, limit: number) => Promise<Crossing[]>;
   now?: () => number;
   log?: (msg: string, err?: unknown) => void;
+  staleAfterMs?: number;
+}
+
+/** Rejects when `promise` takes longer than `ms`. The promise itself keeps running. */
+export function within<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("tempo esgotado")), ms);
+    promise.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
+/** Radii to ask for, in order. The last one is the requested radius. */
+export function searchSteps(radius: number): number[] {
+  return radius === 5000 ? [...WIDE_STEPS] : [radius];
+}
+
+/** With `found` crossings inside `step`, is `next` likely to be enough? (Streets are roughly even.) */
+function worthTrying(found: number, step: number, next: number): boolean {
+  return found * (next / step) ** 2 >= FINAL_LIMIT;
+}
+
+type Source = "cache" | "overpass" | "stale-cache";
+export interface CachedAnswer {
+  crossings: Crossing[];
+  source: Source;
 }
 
 export async function getCrossingsCached(
   deps: Deps,
   center: LatLng,
   radiusRequested: number,
-): Promise<{ crossings: Crossing[]; source: "cache" | "overpass" | "stale-cache" }> {
+): Promise<CachedAnswer> {
+  const radius = snapRadius(radiusRequested);
+  const steps = searchSteps(radius);
+  let found = 0;
+  let previous = 0;
+  for (const step of steps) {
+    // Sparse area: skip the middle step, it would only add a wait before the full radius.
+    if (previous && step !== radius && !worthTrying(found, previous, step)) continue;
+    const answer = await cachedStep(deps, center, step);
+    // Enough inside a smaller circle: these ARE the nearest ones in the requested radius.
+    if (step === radius || answer.crossings.length >= FINAL_LIMIT) return answer;
+    found = answer.crossings.length;
+    previous = step;
+  }
+  throw new Error("raio inválido"); // unreachable: the last step is always the requested radius
+}
+
+/** What is already stored for this search, at any age, without asking the network. */
+export async function peekCrossings(
+  store: CacheStore,
+  center: LatLng,
+  radiusRequested: number,
+): Promise<Crossing[] | null> {
+  const radius = snapRadius(radiusRequested);
+  for (const step of searchSteps(radius)) {
+    const cached = await store.get(cacheKey(snapCenter(center), step)).catch(() => null);
+    if (!cached || cached.payload.length === 0) continue;
+    const crossings = rebase(cached.payload, center, step);
+    if (step === radius || crossings.length >= FINAL_LIMIT) return crossings;
+  }
+  return null;
+}
+
+/** One cached query: `radius` is exactly what is asked for and stored. */
+async function cachedStep(deps: Deps, center: LatLng, radius: number): Promise<CachedAnswer> {
   const now = deps.now ?? Date.now;
   const log = deps.log ?? (() => {});
-  const radius = snapRadius(radiusRequested);
   const snapped = snapCenter(center);
   const key = cacheKey(snapped, radius);
 
@@ -80,7 +147,8 @@ export async function getCrossingsCached(
   }
 
   try {
-    const fresh = await deps.fetcher(snapped, radius + SNAP_MARGIN_M, CACHE_LIMIT);
+    const request = deps.fetcher(snapped, radius + SNAP_MARGIN_M, CACHE_LIMIT);
+    const fresh = cached ? await within(request, deps.staleAfterMs ?? STALE_AFTER_MS) : await request;
     try {
       await deps.store.set(key, fresh);
     } catch (e) {

@@ -22,6 +22,7 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
+  --color-hover: var(--hover);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
@@ -64,6 +65,7 @@
   --warning: #D97706;
   --error: #DC2626;
   --info: #2563EB;
+  --hover: #DDD9D4; /* background of outline and ghost buttons under the mouse */
   --brand: #C8102E;
   --brand-foreground: #FFFFFF;
 
@@ -108,7 +110,8 @@
     --success: #4ADE80;
     --warning: #FBBF24;
     --error: #F87171;
-    --info: #60A5FA;
+      --info: #60A5FA;
+    --hover: #3B3A38;
     --brand: #E0303F;
 
     --primary-foreground: #161615;

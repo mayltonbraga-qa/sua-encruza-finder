@@ -35,3 +35,5 @@
 - Preload Google Maps from the page head only when a real position is expected, and keep CrossingMap props stable (it is memoized) so load time and typing stay fast.
 - Keep "address not found" and "geocoder unavailable" as separate statuses, and log provider failures without keys or the searched address, so an outage never looks like a wrong address.
 - Keep public contact details in site.ts so privacy links have one source of truth.
+- Widen a 5 km crossing search in steps (crossings-cache.ts) and stop at 200 results, because the full circle is too heavy for the public Overpass servers.
+- Keep the map tab's results, filters and position in map-session.ts, written only by browser effects, since on the server that module is shared by every visitor.

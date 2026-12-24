@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
 import { Mail, MailCheck, Lock, ArrowLeft } from "lucide-react";
+import { peekLoginReturn, tabStorage } from "@/lib/login-return";
 import { describeAuthError, signupOutcome } from "@/lib/auth-messages";
 
 export const Route = createFileRoute("/auth")({
@@ -27,6 +28,9 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
+  // Someone who came from a crossing goes back to it (the map reopens it). Decided once: the map
+  // forgets the place as soon as it uses it.
+  const [afterLogin] = useState<"/" | "/perfil">(() => (peekLoginReturn(tabStorage()) ? "/" : "/perfil"));
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -39,15 +43,15 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
-      if (data.user) navigate({ to: "/perfil" });
+      if (data.user) navigate({ to: afterLogin });
     });
     // If the e-mail is confirmed in another tab, this screen moves on by itself.
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") return;
-      if (session) navigate({ to: "/perfil" });
+      if (session) navigate({ to: afterLogin });
     });
     return () => data.subscription.unsubscribe();
-  }, [navigate]);
+  }, [navigate, afterLogin]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -68,7 +72,7 @@ function AuthPage() {
         const outcome = signupOutcome(data);
         if (outcome === "signed-in") {
           toast.success("Conta criada");
-          navigate({ to: "/perfil" });
+          navigate({ to: afterLogin });
         } else if (outcome === "exists") {
           toast.error("Este e-mail já tem cadastro", { description: "Tente entrar com ele." });
           setMode("signin");
@@ -81,7 +85,7 @@ function AuthPage() {
       }
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      navigate({ to: "/perfil" });
+      navigate({ to: afterLogin });
     } catch (e: any) {
       const issue = describeAuthError(e?.message);
       if (issue.kind === "unconfirmed") setPendingEmail(email);
@@ -134,7 +138,7 @@ function AuthPage() {
     const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
     if (r.error) { toast.error("Falha no Google"); setBusy(false); return; }
     if (r.redirected) return;
-    navigate({ to: "/perfil" });
+    navigate({ to: afterLogin });
   }
 
   return (
