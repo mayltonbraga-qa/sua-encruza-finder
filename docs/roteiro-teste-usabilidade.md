@@ -1,6 +1,6 @@
 # Roteiro de teste de usabilidade — Sua Encruza
 
-Versão do roteiro: para o app **v1.10.7** (confira no rodapé do site antes de começar).
+Versão do roteiro: para o app **v1.10.8** (confira no rodapé do site antes de começar).
 Endereço: https://suaencruza.lovable.app/
 
 ## 1. Para que serve
@@ -14,7 +14,7 @@ Descobrir onde uma pessoa real **tropeça** ao usar o app, não conferir se cada
 ## 3. Preparação
 | Item | Como |
 |---|---|
-| Versão | Role até o fim de qualquer tela: deve aparecer **Sua Encruza v1.10.7**. Se não, pare. |
+| Versão | Role até o fim de qualquer tela: deve aparecer **Sua Encruza v1.10.8**. Se não, pare. |
 | Aparelho | O próprio celular da pessoa, na internet que ela usa. |
 | Modo | Metade dos testes no tema claro e metade no escuro (muda no celular). |
 | Conta de teste | Um e-mail novo e válido por participante (para a tarefa de cadastro). |

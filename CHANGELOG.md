@@ -1,13 +1,13 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.10.7** (2026-12-24). Versão em produção.
+**Versão atual: v1.10.8** (2026-12-24). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.10.7)
+## Totais desde o começo (v0.1.0 → v1.10.8)
 
-- **93 alterações**: 47 defeitos corrigidos, 18 funcionalidades novas, 28 melhorias.
-- 7 pendências conhecidas (abaixo).
+- **106 alterações**: 57 defeitos corrigidos, 18 funcionalidades novas, 31 melhorias.
+- 8 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
 |---|---|---|---|---|---|
@@ -31,7 +31,24 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.10.5 | 2026-12-24 | 2 | 0 | 1 | 3 |
 | 1.10.6 | 2026-12-24 | 0 | 0 | 1 | 1 |
 | 1.10.7 | 2026-12-24 | 1 | 0 | 0 | 1 |
-| **Total** | | **47** | **18** | **28** | **93** |
+| 1.10.8 | 2026-12-24 | 10 | 0 | 3 | 13 |
+| **Total** | | **57** | **18** | **31** | **106** |
+
+## v1.10.8 — 2026-12-24 — Correções do relatório de QA
+
+- [Defeito] O raio de 5 km sempre falhava: o app pedia ao Overpass todas as ruas de 80 km² para mostrar só as 200 encruzilhadas mais próximas; agora pede 1 km primeiro e só amplia quando faltam resultados. Sem resposta em 13 s, avisa
+- [Defeito] Trocar o raio apagava a lista; agora ela fica na tela até a nova chegar e, se a busca falhar, o seletor volta ao raio que está sendo mostrado
+- [Defeito] Voltar à aba Mapa refazia a busca; agora a lista volta na hora, e buscas já feitas abrem do aparelho enquanto atualizam
+- [Defeito] "Limpar" não zerava pouca movimentação nem raio, e às vezes nem aparecia
+- [Defeito] O botão "Localizar" cobria o "Diminuir zoom" do mapa
+- [Defeito] Quem escrevia uma avaliação sem estar logado perdia o texto ao entrar; agora volta à mesma encruzilhada com o rascunho
+- [Defeito] No tema escuro, botões com o mouse em cima ficavam com texto claro em fundo claro
+- [Defeito] Os filtros se perdiam ao trocar de aba
+- [Defeito] Detalhe aberto pelos Favoritos mostrava "—" em Distância e Tempo a pé; agora calcula pelo último local, ou esconde os dois
+- [Defeito] Nome longo era cortado em Favoritos
+- [Melhoria] Remover favorito ou avaliação mostra "Desfazer" por 5 s, e um toque duplo não remove dois
+- [Melhoria] O aviso para entrar na conta tem o botão "Entrar" e volta à mesma encruzilhada
+- [Melhoria] Leitores de tela: raio selecionado anunciado, botão "Fechar" em português e descrição no detalhe
 
 ## v1.10.7 — 2026-12-24 — Mapa em branco
 
@@ -194,5 +211,6 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 - Excluir a própria conta dentro do app (só é exigido na Play Store; fica para depois, já que o app segue na web)
 - Revisar a política de privacidade com alguém que conheça a LGPD (o e-mail de contato já está definido)
 - Retestar no navegador real: N3 (mapa plano após buscar endereço) e QA-01 (Street View sem rótulo de endereço), que não pude reproduzir nem ver funcionando aqui
+- Conferir o raio de 5 km no site publicado, em São Paulo e em Curitiba: o Overpass real não respondia ao ambiente de teste
 - Limite do Overpass público: com muitos usuários, precisa de cache próprio ou dados próprios
 - Retestar a localização dentro do Instagram, Facebook e TikTok em celular real: não pude abrir esses navegadores aqui

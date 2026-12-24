@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, Flag, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { COMMENT_MAX, cleanComment, isValidStars, summarize, type RatingRow } from "@/lib/ratings";
+import { clearDraft, loadDraft, saveDraft, tabStorage } from "@/lib/login-return";
+import { toastRemoved } from "@/lib/undo-toast";
 
 function Stars({ value, size = 14 }: { value: number; size?: number }) {
   return (
@@ -21,8 +22,8 @@ function Stars({ value, size = 14 }: { value: number; size?: number }) {
   );
 }
 
-export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
-  const navigate = useNavigate();
+export function RatingSection({ osmNodeId, onLogin }: { osmNodeId: number; onLogin: () => void }) {
+  const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<RatingRow[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
   const [mine, setMine] = useState<{ id: string; rating: number; comment: string | null } | null>(null);
@@ -52,9 +53,13 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
   }, [osmNodeId]);
 
   const [authTick, setAuthTick] = useState(0);
+  const userIdRef = useRef<string | null>(null);
+  useEffect(() => { userIdRef.current = userId; }, [userId]);
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT") setAuthTick((n) => n + 1);
+    // SIGNED_IN also fires when the tab gets focus again: only another person reloads the form.
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT") return;
+      if ((session?.user.id ?? null) !== userIdRef.current) setAuthTick((n) => n + 1);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -66,6 +71,14 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
     setMine(null);
     setStars(0);
     setText("");
+    // What a visitor wrote before going to sign in comes back, open and ready to send.
+    const restoreDraft = () => {
+      const draft = loadDraft(tabStorage(), osmNodeId);
+      if (!draft) return;
+      setStars(draft.stars);
+      setText(draft.text);
+      setOpen(true);
+    };
     load()
       .then(({ uid, pub, own }) => {
         if (cancelled) return;
@@ -74,17 +87,26 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
         setMine(own);
         setStars(own?.rating ?? 0);
         setText(own?.comment ?? "");
+        restoreDraft();
       })
       .catch(async () => {
         // The ratings request failed, but we still must know whether the user is signed in.
         const { data } = await supabase.auth.getSession();
-        if (!cancelled) setUserId(data.session?.user.id ?? null);
+        if (cancelled) return;
+        setUserId(data.session?.user.id ?? null);
+        restoreDraft();
       })
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [load, authTick]);
+  }, [load, authTick, osmNodeId]);
+
+  // Visitors only: signing in leaves this screen (and Google reloads the app).
+  useEffect(() => {
+    if (loading || userId) return;
+    saveDraft(tabStorage(), { osmNodeId, stars, text });
+  }, [loading, userId, osmNodeId, stars, text]);
 
   async function refresh() {
     const { uid, pub, own } = await load();
@@ -95,7 +117,7 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
 
   async function save() {
     if (!userId) {
-      toast.error("Entre para avaliar", { description: "Toque em Perfil para entrar." });
+      toast.error("Entre para avaliar", { action: { label: "Entrar", onClick: onLogin } });
       return;
     }
     if (!isValidStars(stars)) {
@@ -109,6 +131,7 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
         ? await supabase.from("ratings").update({ rating: stars, comment }).eq("id", mine.id)
         : await supabase.from("ratings").insert({ user_id: userId, osm_node_id: osmNodeId, rating: stars, comment });
       if (error) throw error;
+      clearDraft(tabStorage());
       toast.success(mine ? "Avaliação atualizada" : "Obrigado pela avaliação");
       await refresh();
     } catch {
@@ -122,11 +145,19 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
     if (!mine) return;
     setBusy(true);
     try {
-      const { error } = await supabase.from("ratings").delete().eq("id", mine.id);
-      if (error) throw error;
+      const { data, error } = await supabase.from("ratings").delete().eq("id", mine.id).select("*");
+      const removed = data?.[0];
+      if (error || !removed) throw error ?? new Error("Rating removal was not confirmed");
+      clearDraft(tabStorage());
       setStars(0);
       setText("");
-      toast.success("Avaliação removida");
+      toastRemoved("Avaliação removida", async () => {
+        const { error: failed } = await supabase.from("ratings").insert(removed);
+        if (failed) throw failed;
+        setStars(removed.rating);
+        setText(removed.comment ?? "");
+        await refresh();
+      });
       await refresh();
     } catch {
       toast.error("Não foi possível remover");
@@ -137,7 +168,7 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
 
   async function report(ratingId: string) {
     if (!userId) {
-      toast.error("Entre para denunciar");
+      toast.error("Entre para denunciar", { action: { label: "Entrar", onClick: onLogin } });
       return;
     }
     const { error } = await supabase
@@ -155,7 +186,7 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
   const comments = rows.filter((r) => r.comment && r.id !== mine?.id).slice(0, 5);
 
   return (
-    <details className="group mx-5 mt-5 rounded-lg border border-border bg-secondary/40">
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="group mx-5 mt-5 rounded-lg border border-border bg-secondary/40">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
         <span>Comentários ({commentCount})</span>
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -220,7 +251,7 @@ export function RatingSection({ osmNodeId }: { osmNodeId: number }) {
                 {mine ? "Atualizar" : "Enviar"}
               </Button>
             ) : (
-              <Button type="button" size="sm" onClick={() => navigate({ to: "/auth" })} className="bg-primary text-primary-foreground hover:bg-primary/90">
+              <Button type="button" size="sm" onClick={onLogin} className="bg-primary text-primary-foreground hover:bg-primary/90">
                 Entrar para avaliar
               </Button>
             )}

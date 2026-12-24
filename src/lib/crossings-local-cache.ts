@@ -1,4 +1,4 @@
-import { getCrossingsCached, type CacheStore } from "./crossings-cache";
+import { cacheKey, getCrossingsCached, peekCrossings, snapCenter, type CacheStore } from "./crossings-cache";
 import { fetchCrossings } from "./overpass";
 import type { Crossing } from "./crossings";
 
@@ -82,4 +82,28 @@ export async function fetchCrossingsLocal(
     center,
     radius,
   );
+}
+
+// The two helpers below run on every search: a blocked storage must read as "nothing saved".
+
+/** Last-known crossings for this search, at any age, to show while the server answers. */
+export async function peekCrossingsLocal(
+  center: { lat: number; lng: number },
+  radius: number,
+): Promise<Crossing[] | null> {
+  try {
+    return await peekCrossings(createLocalCrossingStore(window.localStorage), center, radius);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCrossingsLocal(
+  center: { lat: number; lng: number },
+  radius: number,
+  crossings: Crossing[],
+): Promise<void> {
+  try {
+    await createLocalCrossingStore(window.localStorage).set(cacheKey(snapCenter(center), radius), crossings);
+  } catch { /* nothing saved: the next search asks the server again */ }
 }

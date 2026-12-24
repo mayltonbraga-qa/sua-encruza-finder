@@ -1,10 +1,15 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell, ScreenHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { TYPE_SHORT, type Crossing } from "@/lib/crossings";
+import { haversine, TYPE_SHORT, type Crossing } from "@/lib/crossings";
+import { loadCenter } from "@/lib/last-center";
+import { getMapSession } from "@/lib/map-session";
+import { makeTapGuard } from "@/lib/tap-guard";
+import { toastRemoved } from "@/lib/undo-toast";
+import { restoreFavorite } from "@/lib/favorite-restore";
 import { favoriteCrossing } from "@/lib/favorite-crossing";
 import { findCrossings } from "@/lib/crossings.functions";
 import { Trash2, Navigation, Heart, ChevronRight } from "lucide-react";
@@ -49,6 +54,13 @@ function FavoritesPage() {
   const [crossing, setCrossing] = useState<Crossing | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const find = useServerFn(findCrossings);
+  const tapGuard = useRef(makeTapGuard());
+  // Distance from the last known place (GPS or searched). Without one the sheet hides both cards.
+  const opened = useMemo(() => {
+    if (!crossing) return null;
+    const from = getMapSession()?.center ?? loadCenter(window.localStorage);
+    return from ? { ...crossing, distanceMeters: haversine(from, crossing) } : crossing;
+  }, [crossing]);
 
   useEffect(() => {
     if (!selected || selected.osm_node_id == null) return;
@@ -81,15 +93,19 @@ function FavoritesPage() {
   }, [refreshTick]);
 
   async function remove(id: string) {
-    if (removing.includes(id)) return;
+    if (!tapGuard.current.start()) return;
     setRemoving((ids) => [...ids, id]);
     try {
-      await confirmFavoriteRemoval(id, () => supabase.from("favorites").delete().eq("id", id).select("id"));
+      const removed = await confirmFavoriteRemoval(id, () => supabase.from("favorites").delete().eq("id", id).select("*"));
       setItems((it) => (it ?? []).filter((i) => i.id !== id));
-      toast.success("Removido");
+      toastRemoved("Removido", async () => {
+        await restoreFavorite(removed);
+        setRefreshTick((value) => value + 1);
+      });
     } catch {
       toast.error("Não foi possível remover o favorito. Tente novamente.");
     } finally {
+      tapGuard.current.done();
       setRemoving((ids) => ids.filter((value) => value !== id));
     }
   }
@@ -138,7 +154,7 @@ function FavoritesPage() {
                       {t === "cruz" ? "✚" : t === "t" ? "T" : "✦"}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium truncate">{f.name ?? f.address ?? TYPE_SHORT[t as keyof typeof TYPE_SHORT]}</div>
+                      <div className="text-sm font-medium line-clamp-2 break-words">{f.name ?? f.address ?? TYPE_SHORT[t as keyof typeof TYPE_SHORT]}</div>
                       <div className="text-xs text-muted-foreground truncate">{TYPE_SHORT[t as keyof typeof TYPE_SHORT]}</div>
                       {f.address && f.address !== f.name && (
                         <div className="text-xs text-muted-foreground truncate mt-0.5">{f.address}</div>
@@ -162,8 +178,8 @@ function FavoritesPage() {
           </ul>
         )}
       </div>
-      {selected && crossing && <Suspense fallback={<div role="status" className="px-5 py-3 text-sm text-muted-foreground">Abrindo encruzilhada…</div>}>
-        <PlaceSheet crossing={crossing} savedFavoriteId={selected.id} savedName={selected.name ?? selected.address ?? TYPE_SHORT[crossing.type]} onClose={() => { setSelected(null); setCrossing(null); }} onFavoriteChange={() => { setSelected(null); setCrossing(null); setRefreshTick((value) => value + 1); }} />
+      {selected && opened && <Suspense fallback={<div role="status" className="px-5 py-3 text-sm text-muted-foreground">Abrindo encruzilhada…</div>}>
+        <PlaceSheet crossing={opened} savedFavoriteId={selected.id} savedName={selected.name ?? selected.address ?? TYPE_SHORT[opened.type]} onClose={() => { setSelected(null); setCrossing(null); }} onFavoriteRestored={() => setRefreshTick((value) => value + 1)} onFavoriteChange={() => { setSelected(null); setCrossing(null); setRefreshTick((value) => value + 1); }} />
       </Suspense>}
     </AppShell>
   );

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { reverseGeocode } from "@/lib/geocode.functions";
 import { crossingTitle, formatDistance, formatWalkTime, TRAFFIC_LABEL, TYPE_LABEL, type Crossing, type Traffic } from "@/lib/crossings";
@@ -11,6 +12,10 @@ import { resolveArea } from "@/lib/area-cache";
 import { Heart, Navigation, Share2, MapPin, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { confirmFavoriteRemoval } from "@/lib/favorite-removal";
+import { toastRemoved } from "@/lib/undo-toast";
+import { restoreFavorite } from "@/lib/favorite-restore";
+import { saveLoginReturn, tabStorage } from "@/lib/login-return";
+import { getMapSession } from "@/lib/map-session";
 
 const TRAFFIC_CLASS: Record<Traffic, string> = {
   baixa: "text-success-fg",
@@ -22,11 +27,13 @@ interface Props {
   crossing: Crossing | null;
   onClose: () => void;
   onFavoriteChange?: () => void;
+  /** "Desfazer" put a removed favorite back. */
+  onFavoriteRestored?: () => void;
   savedFavoriteId?: string;
   savedName?: string;
 }
 
-export function PlaceSheet({ crossing, onClose, onFavoriteChange, savedFavoriteId, savedName }: Props) {
+export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRestored, savedFavoriteId, savedName }: Props) {
   const reverse = useServerFn(reverseGeocode);
   const [address, setAddress] = useState<string | null>(null);
   const [area, setArea] = useState<string | null>(null);
@@ -34,6 +41,12 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, savedFavoriteI
   const [areaTry, setAreaTry] = useState(0); // bumped by "Tentar de novo"
   const [favId, setFavId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  const openId = useRef<number | null>(null);
+  useEffect(() => {
+    openId.current = crossing?.id ?? null;
+    return () => { openId.current = null; };
+  }, [crossing]);
 
   useEffect(() => {
     setAddress(null);
@@ -77,19 +90,30 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, savedFavoriteI
 
   const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${crossing.lat},${crossing.lng}&travelmode=walking`;
 
+  /** Signing in leaves this screen: remember the crossing, so it opens again afterwards. */
+  function goToLogin() {
+    if (!crossing) return;
+    saveLoginReturn(tabStorage(), { crossing, center: getMapSession()?.center ?? null });
+    void navigate({ to: "/auth" });
+  }
+
   async function toggleFavorite() {
     if (!crossing) return;
     setBusy(true);
     try {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) {
-        toast.error("Entre para salvar favoritos", { description: "Toque em Perfil para entrar." });
+        toast.error("Entre para salvar favoritos", { action: { label: "Entrar", onClick: goToLogin } });
         return;
       }
       if (favId) {
-        await confirmFavoriteRemoval(favId, () => supabase.from("favorites").delete().eq("id", favId).select("id"));
+        const removed = await confirmFavoriteRemoval(favId, () => supabase.from("favorites").delete().eq("id", favId).select("*"));
         setFavId(null);
-        toast.success("Removido dos favoritos");
+        toastRemoved("Removido dos favoritos", async () => {
+          await restoreFavorite(removed);
+          if (openId.current === removed.osm_node_id) setFavId(removed.id);
+          onFavoriteRestored?.();
+        });
       } else {
         const { data, error } = await supabase
           .from("favorites")
@@ -145,7 +169,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, savedFavoriteI
           <SheetTitle className="font-display text-2xl text-foreground leading-tight">
             {crossing.streets.length ? crossingTitle(crossing) : savedName ?? crossingTitle(crossing)}
           </SheetTitle>
-          <p className="text-sm text-muted-foreground flex items-start gap-1.5">
+          <SheetDescription className="flex items-start gap-1.5">
             <MapPin className="h-3.5 w-3.5 mt-0.5 shrink-0 text-gold" />
             <span>
               {area ?? (areaLoading ? "Buscando região…" : "Região não identificada")}
@@ -155,26 +179,24 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, savedFavoriteI
                 </Button>
               )}
             </span>
-          </p>
+          </SheetDescription>
           <p className="text-[11px] text-muted-foreground pl-5">
             Ponto exato: {crossing.lat.toFixed(5)}, {crossing.lng.toFixed(5)}
           </p>
         </SheetHeader>
 
-        <div className="px-5 grid grid-cols-2 gap-3 text-sm">
-          <div className="rounded-lg bg-secondary/60 border border-border p-3">
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Distância</div>
-            <div className="font-display text-lg text-gold">
-              {crossing.distanceMeters != null ? formatDistance(crossing.distanceMeters) : "—"}
+        {crossing.distanceMeters != null && (
+          <div className="px-5 grid grid-cols-2 gap-3 text-sm">
+            <div className="rounded-lg bg-secondary/60 border border-border p-3">
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Distância</div>
+              <div className="font-display text-lg text-gold">{formatDistance(crossing.distanceMeters)}</div>
+            </div>
+            <div className="rounded-lg bg-secondary/60 border border-border p-3">
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Tempo a pé</div>
+              <div className="font-display text-lg text-gold">{formatWalkTime(crossing.distanceMeters)}</div>
             </div>
           </div>
-          <div className="rounded-lg bg-secondary/60 border border-border p-3">
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Tempo a pé</div>
-            <div className="font-display text-lg text-gold">
-              {crossing.distanceMeters != null ? formatWalkTime(crossing.distanceMeters) : "—"}
-            </div>
-          </div>
-        </div>
+        )}
 
         {(crossing.traffic || savedFavoriteId) && (
           <div className="px-5 mt-4">
@@ -231,7 +253,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, savedFavoriteI
           </p>
         </div>
 
-        {crossing.id > 0 ? <RatingSection key={crossing.id} osmNodeId={crossing.id} /> : <p className="mx-5 mt-5 text-xs text-muted-foreground">Comentários indisponíveis para este favorito antigo. Encontre este local no mapa para salvá-lo novamente.</p>}
+        {crossing.id > 0 ? <RatingSection key={crossing.id} osmNodeId={crossing.id} onLogin={goToLogin} /> : <p className="mx-5 mt-5 text-xs text-muted-foreground">Comentários indisponíveis para este favorito antigo. Encontre este local no mapa para salvá-lo novamente.</p>}
 
         <div className="pb-[max(env(safe-area-inset-bottom),1.25rem)]" />
       </SheetContent>

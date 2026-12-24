@@ -59,6 +59,8 @@ export const CrossingMap = memo(function CrossingMap({ center, idleView, crossin
           zoom: center ? 16 : (idleView?.zoom ?? 4),
           disableDefaultUI: true,
           zoomControl: !!center,
+          // The default corner is where the page puts "Localizar".
+          zoomControlOptions: { position: g.maps.ControlPosition.RIGHT_CENTER },
           gestureHandling: center ? "greedy" : "none",
           styles: getMapStyle(),
           clickableIcons: false,
