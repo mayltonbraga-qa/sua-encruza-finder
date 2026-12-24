@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.10.6** (2026-12-24). Versão em produção.
+**Versão atual: v1.10.7** (2026-12-24). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.10.6)
+## Totais desde o começo (v0.1.0 → v1.10.7)
 
-- **92 alterações**: 46 defeitos corrigidos, 18 funcionalidades novas, 28 melhorias.
+- **93 alterações**: 47 defeitos corrigidos, 18 funcionalidades novas, 28 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -30,7 +30,12 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.10.4 | 2026-12-22 | 1 | 0 | 3 | 4 |
 | 1.10.5 | 2026-12-24 | 2 | 0 | 1 | 3 |
 | 1.10.6 | 2026-12-24 | 0 | 0 | 1 | 1 |
-| **Total** | | **46** | **18** | **28** | **92** |
+| 1.10.7 | 2026-12-24 | 1 | 0 | 0 | 1 |
+| **Total** | | **47** | **18** | **28** | **93** |
+
+## v1.10.7 — 2026-12-24 — Mapa em branco
+
+- [Defeito] O mapa às vezes ficava em branco, com a lista funcionando, porque o app tentava desenhá-lo antes de o Google Maps terminar de carregar; agora espera o carregamento completo
 
 ## v1.10.6 — 2026-12-24 — Street View sem custo
 
