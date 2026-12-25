@@ -33,6 +33,7 @@ class Backend:
     def __init__(self):
         self.mode = 'ok'
         self.searches = []
+        self.geocodes = 0
         self.count = 60
         self.favorites = [favorite(3, 'Rua Leopoldo Couto de Magalhães Júnior × Avenida Presidente Juscelino Kubitschek'), favorite(2, 'Rua Dois × Rua X'), favorite(1, 'Rua Um × Rua X')]
         self.ratings = []
@@ -45,6 +46,7 @@ class Backend:
                 await asyncio.sleep(40)
             value = {'ok': False, 'reason': 'Overpass fora'} if self.mode == 'fail' else {'ok': True, 'crossings': crossings(self.count), 'source': 'overpass'}
         else:
+            self.geocodes += 1
             value = {'lat': None, 'lng': None, 'address': 'Rua A, 1', 'area': 'Centro, São Paulo', 'municipality': None}
         try:
             await route.fulfill(status=200, content_type='application/json', body=json.dumps({'result': value, 'context': {}}))
@@ -113,6 +115,9 @@ async def radius_and_filters(browser):
     b = Backend()
     page = await new_page(browser, b)
     await open_map(page)
+    await page.wait_for_timeout(500)
+    print(f'INFO opening a saved search: {len(b.searches)} searches, {b.geocodes} geocoder calls')
+    assert len(b.searches) == 1, 'the same search ran twice'
     button = lambda n: page.get_by_role('button', name=n, exact=True)
     await button('Filtros').click()
     await expect(button('1 km')).to_have_attribute('aria-pressed', 'true')
