@@ -93,19 +93,45 @@ export async function getCrossingsCached(
   radiusRequested: number,
 ): Promise<CachedAnswer> {
   const radius = snapRadius(radiusRequested);
+  // A stored 1 km answer already holds everything within 500 m.
+  const wider = radius < 1000 ? await fromWider(deps, center, radius) : null;
+  if (wider?.source === "cache") return wider;
   const steps = searchSteps(radius);
   let found = 0;
   let previous = 0;
   for (const step of steps) {
     // Sparse area: skip the middle step, it would only add a wait before the full radius.
     if (previous && step !== radius && !worthTrying(found, previous, step)) continue;
-    const answer = await cachedStep(deps, center, step);
+    const answer = await cachedStep(deps, center, step).catch((e: unknown) => {
+      if (wider) return wider; // expired, but better than an error
+      throw e;
+    });
     // Enough inside a smaller circle: these ARE the nearest ones in the requested radius.
     if (step === radius || answer.crossings.length >= FINAL_LIMIT) return answer;
     found = answer.crossings.length;
     previous = step;
   }
   throw new Error("raio inválido"); // unreachable: the last step is always the requested radius
+}
+
+/**
+ * True when a list cut at its nearest items still holds everything within `radius` of `center`.
+ * `drift` is how far `center` may be from the point the list was made for.
+ */
+export function coversRadius(list: Crossing[], listRadius: number, drift: number, radius: number): boolean {
+  const reach = list.length < FINAL_LIMIT ? listRadius : Math.max(...list.map((c) => c.distanceMeters ?? 0));
+  return reach - drift >= radius;
+}
+
+async function fromWider(deps: Deps, center: LatLng, radius: number): Promise<CachedAnswer | null> {
+  const snapped = snapCenter(center);
+  const cached = await deps.store.get(cacheKey(snapped, 1000)).catch(() => null);
+  if (!cached || cached.payload.length === 0) return null;
+  // The list was made for the cell center (server) or for any point of the cell (device).
+  const drift = haversine(snapped, center) + SNAP_MARGIN_M;
+  if (!coversRadius(cached.payload, 1000, drift, radius)) return null;
+  const fresh = (deps.now ?? Date.now)() - cached.fetchedAt < TTL_MS;
+  return { crossings: rebase(cached.payload, center, radius), source: fresh ? "cache" : "stale-cache" };
 }
 
 /** What is already stored for this search, at any age, without asking the network. */

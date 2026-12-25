@@ -1,4 +1,5 @@
 import { haversine, type Crossing, type CrossingType } from "./crossings";
+import { coversRadius } from "./crossings-cache";
 import type { Center } from "./last-center";
 
 // What the "Mapa" tab was showing, kept in memory while the app is open, so visiting Favoritos or
@@ -38,6 +39,13 @@ export function alreadyShown(shown: ShownResults | null, point: Center, radius: 
 
 export function samePlace(shown: ShownResults | null, point: Center): boolean {
   return !!shown && haversine(shown.point, point) <= SAME_PLACE_M;
+}
+
+/** A smaller radius around the same point, taken from the results on screen (null when they do not reach it). */
+export function narrowShown(shown: ShownResults | null, point: Center, radius: number): ShownResults | null {
+  if (!shown || radius >= shown.radius || shown.point.lat !== point.lat || shown.point.lng !== point.lng) return null;
+  if (!coversRadius(shown.crossings, shown.radius, 0, radius)) return null;
+  return { ...shown, radius, crossings: shown.crossings.filter((c) => (c.distanceMeters ?? Infinity) <= radius) };
 }
 
 /** Same crossings in the same order: replacing the list would only make it jump. */
