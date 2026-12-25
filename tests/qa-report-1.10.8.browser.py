@@ -133,15 +133,28 @@ async def radius_and_filters(browser):
     # 1: hanging source answers within 15 s, results stay
     await button('1 km').click()
     await expect(button('Procurar Encruza')).to_be_enabled()
-    b.mode = 'hang'
-    start = time.time()
+    # v1.10.9: 500 m comes from the 1 km on screen, even with the source down
+    b.mode = 'fail'
+    asked = len(b.searches)
     await button('500 m').click()
+    await expect(button('500 m')).to_have_attribute('aria-pressed', 'true')
+    await expect(page.get_by_text('60 pontos', exact=True)).to_be_visible(timeout=1000)
+    await page.wait_for_timeout(300)
+    assert len(b.searches) == asked, 'asked the server'
+    await expect(page.get_by_text('Não foi possível buscar', exact=False)).to_have_count(0)
+    print('PASS 500 m from the loaded 1 km, no server needed')
+    b.mode = 'hang'
+    await page.evaluate("Object.keys(localStorage).filter(k => k.startsWith('se.crossings.')).forEach(k => localStorage.removeItem(k))")
+    start = time.time()
+    await button('5 km').click()
     await expect(page.get_by_text('Atualizando…', exact=True)).to_be_visible()
     await expect(page.get_by_role('button', name='Rua A1 × Rua B1')).to_be_visible()
-    await expect(page.get_by_text('Não foi possível buscar em até 500 m agora.', exact=False)).to_be_visible(timeout=16000)
+    await expect(page.get_by_text('Não foi possível buscar em até 5 km agora.', exact=False)).to_be_visible(timeout=16000)
     assert time.time() - start < 15, time.time() - start
     print(f'PASS 1: hanging source reported after {time.time() - start:.1f} s with the list on screen')
     b.mode = 'ok'
+    await button('1 km').click()
+    await expect(button('Procurar Encruza')).to_be_enabled()
     # 5: Limpar
     await page.get_by_label('Apenas locais com pouca movimentação').check()
     await expect(page.get_by_text('30 de 60 pontos')).to_be_visible()

@@ -3,7 +3,7 @@ import path from "node:path";
 import { cacheKey, getCrossingsCached, peekCrossings, snapCenter, TTL_MS, type CacheStore } from "../src/lib/crossings-cache.ts";
 import { haversine, type Crossing } from "../src/lib/crossings.ts";
 import { makeTapGuard } from "../src/lib/tap-guard.ts";
-import { alreadyShown, samePlace, sameResults, SHOWN_FRESH_MS, type ShownResults } from "../src/lib/map-session.ts";
+import { alreadyShown, narrowShown, samePlace, sameResults, SHOWN_FRESH_MS, type ShownResults } from "../src/lib/map-session.ts";
 import { clearLoginReturn, loadDraft, peekLoginReturn, saveDraft, saveLoginReturn } from "../src/lib/login-return.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -70,6 +70,29 @@ const ids = (l: Crossing[]) => l.map((c) => c.id).sort();
     const s = setup(city(90));
     await getCrossingsCached(s, here, 500);
     check("500 m asks once for 500 m", s.asked, [720]);
+  }
+  // ---- v1.10.9: 500 m comes out of the 1 km already stored or on screen
+  {
+    const all = city(90);
+    const s = setup(all);
+    const user = { lat: here.lat + 0.0008, lng: here.lng - 0.0009 };
+    const wide = await getCrossingsCached(s, user, 1000);
+    const near = all.filter((c) => haversine(user, c) <= 500).map((c) => c.id).sort();
+    const down = async () => { throw new Error("Overpass indisponível"); };
+    const r = await getCrossingsCached({ ...s, fetcher: down }, user, 500);
+    check("500 m with the source down: complete, from the stored 1 km", [r.source, ids(r.crossings)], ["cache", near]);
+    const old = await getCrossingsCached({ ...s, fetcher: down, now: () => TTL_MS + 5000 }, user, 500);
+    check("...an expired 1 km is used and labelled", [old.source, old.crossings.length], ["stale-cache", near.length]);
+    const shown: ShownResults = { crossings: wide.crossings, point: user, radius: 5000, at: 1 };
+    const n = narrowShown(shown, user, 500);
+    check("500 m from the list on screen is complete", [n?.radius, ids(n?.crossings ?? [])], [500, near]);
+    check("never from another point, nor to a wider radius", [narrowShown(shown, here, 500), narrowShown({ ...shown, radius: 500 }, user, 1000)], [null, null]);
+    const dense = setup(city(40));
+    const cut = await getCrossingsCached(dense, here, 1000);
+    check("very dense place: a list that ends before 500 m is not used", narrowShown({ ...shown, crossings: cut.crossings, point: here }, here, 500), null);
+    let failed = false;
+    await getCrossingsCached({ ...dense, fetcher: down }, here, 500).catch(() => { failed = true; });
+    check("...and the search asks the source", failed, true);
   }
   // ---- expired copy + hanging source: the copy comes quickly
   {

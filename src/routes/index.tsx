@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { findCrossings } from "@/lib/crossings.functions";
 import { fetchCrossingsLocal, peekCrossingsLocal, saveCrossingsLocal } from "@/lib/crossings-local-cache";
 import { FINAL_LIMIT, within } from "@/lib/crossings-cache";
-import { alreadyShown, getMapSession, samePlace, sameResults, setMapSession, type ShownResults } from "@/lib/map-session";
+import { alreadyShown, getMapSession, narrowShown, samePlace, sameResults, setMapSession, type ShownResults } from "@/lib/map-session";
 import { clearLoginReturn, peekLoginReturn, tabStorage, type LoginReturn } from "@/lib/login-return";
 import { formatDistance, formatFound, formatRadius, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
 import { geocode, reverseGeocode } from "@/lib/geocode.functions";
@@ -376,6 +376,8 @@ function HomePage() {
 
   /** Searches only when the answer is not already on screen (coming back to this tab, for example). */
   const request = useCallback((point: Center, wanted: number) => {
+    const narrower = narrowShown(shownRef.current, point, wanted);
+    if (narrower) show(narrower);
     if (!alreadyShown(shownRef.current, point, wanted)) {
       void search(point, wanted);
       return;
@@ -383,7 +385,7 @@ function HomePage() {
     latestSearch.current.next(); // a search still running must not replace it
     setLoading(false);
     setSearchProblem(null);
-  }, [search]);
+  }, [search, show]);
 
   // Auto-search when the center is set. Changing the radius searches in changeRadius.
   useEffect(() => { if (center) request(center, radius); }, [center, request]); // eslint-disable-line react-hooks/exhaustive-deps

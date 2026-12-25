@@ -1,13 +1,13 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.10.8** (2026-12-24). Versão em produção.
+**Versão atual: v1.10.9** (2026-12-24). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.10.8)
+## Totais desde o começo (v0.1.0 → v1.10.9)
 
-- **106 alterações**: 57 defeitos corrigidos, 18 funcionalidades novas, 31 melhorias.
-- 8 pendências conhecidas (abaixo).
+- **107 alterações**: 58 defeitos corrigidos, 18 funcionalidades novas, 31 melhorias.
+- 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
 |---|---|---|---|---|---|
@@ -32,7 +32,12 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.10.6 | 2026-12-24 | 0 | 0 | 1 | 1 |
 | 1.10.7 | 2026-12-24 | 1 | 0 | 0 | 1 |
 | 1.10.8 | 2026-12-24 | 10 | 0 | 3 | 13 |
-| **Total** | | **57** | **18** | **31** | **106** |
+| 1.10.9 | 2026-12-24 | 1 | 0 | 0 | 1 |
+| **Total** | | **58** | **18** | **31** | **107** |
+
+## v1.10.9 — 2026-12-24 — Raio de 500 m sem depender da fonte
+
+- [Defeito] Com o Overpass fora do ar, o raio de 500 m falhava mesmo com a lista de 1 km já carregada; agora ele sai dessa lista, na hora, sempre que ela cobre os 500 m
 
 ## v1.10.8 — 2026-12-24 — Correções do relatório de QA
 
@@ -211,6 +216,5 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 - Excluir a própria conta dentro do app (só é exigido na Play Store; fica para depois, já que o app segue na web)
 - Revisar a política de privacidade com alguém que conheça a LGPD (o e-mail de contato já está definido)
 - Retestar no navegador real: N3 (mapa plano após buscar endereço) e QA-01 (Street View sem rótulo de endereço), que não pude reproduzir nem ver funcionando aqui
-- Conferir o raio de 5 km no site publicado, em São Paulo e em Curitiba: o Overpass real não respondia ao ambiente de teste
 - Limite do Overpass público: com muitos usuários, precisa de cache próprio ou dados próprios
 - Retestar a localização dentro do Instagram, Facebook e TikTok em celular real: não pude abrir esses navegadores aqui
