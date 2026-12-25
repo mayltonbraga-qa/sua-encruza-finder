@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.10.9** (2026-12-24). Versão em produção.
+**Versão atual: v1.10.10** (2026-12-24). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.10.9)
+## Totais desde o começo (v0.1.0 → v1.10.10)
 
-- **107 alterações**: 58 defeitos corrigidos, 18 funcionalidades novas, 31 melhorias.
+- **108 alterações**: 59 defeitos corrigidos, 18 funcionalidades novas, 31 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -33,7 +33,12 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.10.7 | 2026-12-24 | 1 | 0 | 0 | 1 |
 | 1.10.8 | 2026-12-24 | 10 | 0 | 3 | 13 |
 | 1.10.9 | 2026-12-24 | 1 | 0 | 0 | 1 |
-| **Total** | | **58** | **18** | **31** | **107** |
+| 1.10.10 | 2026-12-24 | 1 | 0 | 0 | 1 |
+| **Total** | | **59** | **18** | **31** | **108** |
+
+## v1.10.10 — 2026-12-24 — Busca repetida ao abrir pelo histórico
+
+- [Defeito] Abrir uma busca pelo histórico do Perfil procurava as encruzilhadas duas vezes, gastando à toa a fonte pública; agora procura uma vez
 
 ## v1.10.9 — 2026-12-24 — Raio de 500 m sem depender da fonte
 

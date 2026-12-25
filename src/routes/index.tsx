@@ -264,7 +264,9 @@ function HomePage() {
   const fromUrl = urlSearch.lat != null && urlSearch.lng != null;
   useEffect(() => {
     if (urlSearch.lat != null && urlSearch.lng != null) {
-      setCenter({ lat: urlSearch.lat, lng: urlSearch.lng });
+      const place = { lat: urlSearch.lat, lng: urlSearch.lng };
+      // This effect runs again when the consent is read: a new object would repeat the search.
+      setCenter((c) => (c?.lat === place.lat && c.lng === place.lng ? c : place));
       if (urlSearch.q) setQuery(urlSearch.q);
       return;
     }
