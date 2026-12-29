@@ -6,7 +6,7 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 
 ## Totais desde o começo (v0.1.0 → v1.11.4)
 
-- **115 alterações**: 63 defeitos corrigidos, 20 funcionalidades novas, 32 melhorias.
+- **116 alterações**: 64 defeitos corrigidos, 20 funcionalidades novas, 32 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -35,8 +35,9 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.10.9 | 2026-12-24 | 1 | 0 | 0 | 1 |
 | 1.11.0 | 2026-12-29 | 0 | 2 | 1 | 3 |
 | 1.11.2 | 2026-12-29 | 1 | 0 | 0 | 1 |
+| 1.11.3 | 2026-12-29 | 1 | 0 | 0 | 1 |
 | 1.11.4 | 2026-12-29 | 4 | 0 | 0 | 4 |
-| **Total** | | **63** | **20** | **32** | **115** |
+| **Total** | | **64** | **20** | **32** | **116** |
 
 ## v1.11.4 — 2026-12-29 — Correções do QA dos pontos de força
 
@@ -44,6 +45,10 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 - [Defeito] Em 10 e 20 km os ícones do mapa ficavam uns sobre os outros; agora os próximos viram um círculo com a quantidade, e tocar nele aproxima o mapa
 - [Defeito] Piscinas, fontes, clubes, áreas verdes de condomínio e partes de cemitério apareciam como pontos de força, e algumas lagoas apareciam como rio
 - [Defeito] Recarregar a página voltava para Encruzilhadas; agora o modo, o tipo de lugar e a distância escolhidos continuam
+
+## v1.11.3 — 2026-12-29 — Busca repetida ao abrir pelo histórico
+
+- [Defeito] Abrir uma busca pelo histórico do Perfil procurava as encruzilhadas duas vezes, gastando à toa a fonte pública; agora procura uma vez
 
 ## v1.11.2 — 2026-12-29 — Pontos de força sem depender de servidores de fora
 
