@@ -106,13 +106,14 @@ const MAX_RESULTS = 200;
 const MAX_RADIUS_M = 5500; // 5 km search + margin used by the cache grid
 
 export interface OsmElement {
-  type: "node" | "way";
+  type: "node" | "way" | "relation";
   id: number;
   lat?: number;
   lon?: number;
   nodes?: number[];
   geometry?: Array<{ lat: number; lon: number } | null>;
   tags?: Record<string, string>;
+  members?: Array<{ type: string; lat?: number; lon?: number; geometry?: Array<{ lat: number; lon: number } | null> }>;
 }
 
 interface OsmResponse {
@@ -241,8 +242,12 @@ export async function fetchCrossings(
   limit: number = MAX_RESULTS,
 ): Promise<Crossing[]> {
   // Query a bit wider than we report, so busy roads just outside the area are still seen.
-  const query = buildQuery(center, radiusMeters + BUSY_BUFFER_M);
+  const elements = await runOverpass(buildQuery(center, radiusMeters + BUSY_BUFFER_M));
+  return detectCrossings(elements, center, Math.min(radiusMeters, MAX_RADIUS_M), limit);
+}
 
+/** Sends one query to the public servers and returns the raw map elements. */
+export async function runOverpass(query: string): Promise<OsmElement[]> {
   // Hedge slow mirrors instead of waiting up to 30 seconds on each in sequence.
   // A quick first answer avoids the other requests; the winner cancels the rest.
   const winner = new AbortController();
@@ -301,7 +306,7 @@ export async function fetchCrossings(
     winner.abort();
   }
 
-  return detectCrossings(data.elements, center, Math.min(radiusMeters, MAX_RADIUS_M), limit);
+  return data.elements;
 }
 
 // ---------------------------------------------------------------------------

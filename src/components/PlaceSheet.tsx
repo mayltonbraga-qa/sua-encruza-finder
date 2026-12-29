@@ -4,7 +4,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { reverseGeocode } from "@/lib/geocode.functions";
-import { crossingTitle, formatDistance, formatWalkTime, TRAFFIC_LABEL, TYPE_LABEL, type Crossing, type Traffic } from "@/lib/crossings";
+import { crossingTitle, formatDistance, formatWalkTime, TRAFFIC_LABEL, TYPE_LABEL, type Traffic } from "@/lib/crossings";
+import { ACCESS_NOTE, CEMETERY_NOTICE, cemeteryCare, isPlace, placeName, PLACE_INFO, placeTitle, type Spot } from "@/lib/places";
+import { PlaceIcon, placeColor } from "@/components/PlaceIcon";
 import { supabase } from "@/integrations/supabase/client";
 import { RatingSection } from "@/components/RatingSection";
 import { StreetViewPanel } from "@/components/StreetViewPanel";
@@ -23,8 +25,11 @@ const TRAFFIC_CLASS: Record<Traffic, string> = {
   alta: "text-danger-fg",
 };
 
+/** Farther than this nobody walks: Google Maps chooses how to go. */
+const WALK_MAX_M = 3000;
+
 interface Props {
-  crossing: Crossing | null;
+  crossing: Spot | null;
   onClose: () => void;
   onFavoriteChange?: () => void;
   /** "Desfazer" put a removed favorite back. */
@@ -88,7 +93,15 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
 
   if (!crossing) return null;
 
-  const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${crossing.lat},${crossing.lng}&travelmode=walking`;
+  const place = isPlace(crossing) ? crossing : null;
+  const junction = isPlace(crossing) ? null : crossing;
+  const info = place && PLACE_INFO[place.kind];
+  const title = isPlace(crossing) ? placeTitle(crossing) : crossingTitle(crossing);
+  // Saved and shared without the distance, which is only true here and now.
+  const plainTitle = place ? placeName(place) : title;
+  const cemetery = place?.kind === "cemiterio";
+  const walkable = !place || crossing.distanceMeters == null || crossing.distanceMeters <= WALK_MAX_M;
+  const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${crossing.lat},${crossing.lng}${walkable ? "&travelmode=walking" : ""}`;
 
   /** Signing in leaves this screen: remember the crossing, so it opens again afterwards. */
   function goToLogin() {
@@ -120,9 +133,9 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
           .insert({
             user_id: u.user.id,
             osm_node_id: crossing.id,
-            name: crossingTitle(crossing),
+            name: plainTitle,
             address: area ?? address,
-            crossing_type: crossing.type,
+            crossing_type: isPlace(crossing) ? crossing.kind : crossing.type,
             latitude: crossing.lat,
             longitude: crossing.lng,
           })
@@ -143,7 +156,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
   async function share() {
     if (!crossing) return;
     const url = `https://www.google.com/maps?q=${crossing.lat},${crossing.lng}`;
-    const text = `${crossingTitle(crossing)} — Sua Encruza`;
+    const text = `${plainTitle} — Sua Encruza`;
     if (navigator.share) {
       try { await navigator.share({ title: text, text, url }); } catch {}
     } else {
@@ -157,17 +170,23 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
       <SheetContent side="bottom" className="bg-card border-border max-h-[88dvh] overflow-y-auto p-0 rounded-t-2xl mx-auto max-w-md sm:border-x">
         <SheetHeader className="px-5 pt-5 pb-3 text-left">
           <div className="flex items-center gap-2">
+            {place && info ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium" style={{ color: placeColor(place.kind), borderColor: "color-mix(in oklab, currentColor 35%, transparent)" }}>
+                <PlaceIcon kind={place.kind} size={15} /> {info.label}
+              </span>
+            ) : junction && (
             <span className="inline-flex items-center rounded-full border border-gold/30 bg-gold/10 px-2.5 py-0.5 text-[11px] font-medium text-gold">
-              {TYPE_LABEL[crossing.type]}
+              {TYPE_LABEL[junction.type]}
             </span>
-            {crossing.isolated && (
+            )}
+            {junction?.isolated && (
               <span className="inline-flex items-center rounded-full border border-border bg-secondary px-2.5 py-0.5 text-[11px] text-muted-foreground">
                 Pouca movimentação
               </span>
             )}
           </div>
           <SheetTitle className="font-display text-2xl text-foreground leading-tight">
-            {crossing.streets.length ? crossingTitle(crossing) : savedName ?? crossingTitle(crossing)}
+            {place || junction?.streets.length ? title : savedName ?? title}
           </SheetTitle>
           <SheetDescription className="flex items-start gap-1.5">
             <MapPin className="h-3.5 w-3.5 mt-0.5 shrink-0 text-gold" />
@@ -186,31 +205,47 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
         </SheetHeader>
 
         {crossing.distanceMeters != null && (
-          <div className="px-5 grid grid-cols-2 gap-3 text-sm">
+          <div className={`px-5 grid gap-3 text-sm ${walkable ? "grid-cols-2" : "grid-cols-1"}`}>
             <div className="rounded-lg bg-secondary/60 border border-border p-3">
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Distância</div>
               <div className="font-display text-lg text-gold">{formatDistance(crossing.distanceMeters)}</div>
             </div>
+            {walkable && (
             <div className="rounded-lg bg-secondary/60 border border-border p-3">
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Tempo a pé</div>
               <div className="font-display text-lg text-gold">{formatWalkTime(crossing.distanceMeters)}</div>
             </div>
+            )}
           </div>
         )}
 
-        {(crossing.traffic || savedFavoriteId) && (
+        {info?.orixa && (
+          <div className="px-5 mt-4 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-sm font-medium">Ligação mais comum</div>
+              <div className="text-xs text-muted-foreground">Pode variar conforme a tradição.</div>
+            </div>
+            <div className="font-display text-xl text-right">{info.orixa}</div>
+          </div>
+        )}
+
+        {junction && (junction.traffic || savedFavoriteId) && (
           <div className="px-5 mt-4">
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Movimento estimado</div>
             <div className="text-sm">
-              {crossing.traffic ? <span className={`font-medium ${TRAFFIC_CLASS[crossing.traffic]}`}>{TRAFFIC_LABEL[crossing.traffic]}</span> : <span className="text-muted-foreground">Não disponível no momento</span>}
+              {junction.traffic ? <span className={`font-medium ${TRAFFIC_CLASS[junction.traffic]}`}>{TRAFFIC_LABEL[junction.traffic]}</span> : <span className="text-muted-foreground">Não disponível no momento</span>}
             </div>
           </div>
         )}
 
-        <div className="px-5 mt-3 grid grid-cols-3 gap-2" aria-label="Ações da encruzilhada">
+        {cemetery && (
+          <p role="note" className="mx-5 mt-4 rounded-lg border border-border bg-secondary/60 p-3 text-sm">{CEMETERY_NOTICE}</p>
+        )}
+
+        <div className="px-5 mt-3 grid grid-cols-3 gap-2" aria-label={place ? "Ações do lugar" : "Ações da encruzilhada"}>
           <a href={routeUrl} target="_blank" rel="noopener noreferrer" className="min-w-0" aria-label="Abrir rota no Google Maps" title="Abrir rota no Google Maps"
             onClick={(event) => {
-              if (event.defaultPrevented) return;
+              if (event.defaultPrevented || place) return; // this event counts crossings only
               try {
                 window.__lovableEvents?.track?.("project.crossing_route_opened", {});
               } catch { /* Measurement must never prevent opening Google Maps. */ }
@@ -229,21 +264,30 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
             </Button>
         </div>
 
-        {crossing.streets.length > 0 && (
+        {info && (
+          <div className="px-5 mt-4">
+            <h3 className="font-display text-lg text-gold">{cemetery ? "Antes de ir ao cemitério" : "Cuidados no local"}</h3>
+            <ul className="mt-1.5 list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+              {(cemetery ? cemeteryCare(place?.hours) : [...info.care, ACCESS_NOTE]).map((c) => <li key={c}>{c}</li>)}
+            </ul>
+          </div>
+        )}
+
+        {junction && junction.streets.length > 0 && (
           <details key={`streets-${crossing.id}`} className="group mx-5 mt-4 rounded-lg border border-border bg-secondary/40">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-3 text-xs font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
-              Vias que se cruzam ({crossing.streets.length})
+              Vias que se cruzam ({junction.streets.length})
               <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
             </summary>
             <div className="flex flex-wrap gap-1.5 px-3 pb-3">
-              {crossing.streets.map((s) => (
+              {junction.streets.map((s) => (
                 <span key={s} className="text-xs rounded-md border border-border bg-secondary px-2 py-1">{s}</span>
               ))}
             </div>
           </details>
         )}
 
-        <div className="px-5 mt-4">
+        {junction && <div className="px-5 mt-4">
           <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Street View</div>
           <div className="relative aspect-video rounded-lg overflow-hidden border border-border bg-graphite">
             <StreetViewPanel lat={crossing.lat} lng={crossing.lng} />
@@ -251,7 +295,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
           <p className="text-[11px] text-muted-foreground mt-1.5">
             A imagem é a foto mais próxima disponível, virada para a esquina. O número da rua mostrado nela é aproximado; o ponto exato é o do mapa.
           </p>
-        </div>
+        </div>}
 
         {crossing.id > 0 ? <RatingSection key={crossing.id} osmNodeId={crossing.id} onLogin={goToLogin} /> : <p className="mx-5 mt-5 text-xs text-muted-foreground">Comentários indisponíveis para este favorito antigo. Encontre este local no mapa para salvá-lo novamente.</p>}
 

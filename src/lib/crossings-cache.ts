@@ -41,7 +41,7 @@ export function cacheKey(snapped: LatLng, radius: number): string {
 }
 
 /** Recompute distances from the user's real position, drop what is outside the radius. */
-export function rebase(crossings: Crossing[], center: LatLng, radius: number, limit = FINAL_LIMIT): Crossing[] {
+export function rebase<T extends LatLng>(crossings: T[], center: LatLng, radius: number, limit = FINAL_LIMIT): Array<T & { distanceMeters: number }> {
   return crossings
     .map((c) => ({ ...c, distanceMeters: haversine(center, c) }))
     .filter((c) => c.distanceMeters <= radius)
@@ -49,18 +49,20 @@ export function rebase(crossings: Crossing[], center: LatLng, radius: number, li
     .slice(0, limit);
 }
 
-export interface CacheStore {
-  get(key: string): Promise<{ payload: Crossing[]; fetchedAt: number } | null>;
-  set(key: string, payload: Crossing[]): Promise<void>;
+export interface CacheStore<T = Crossing> {
+  get(key: string): Promise<{ payload: T[]; fetchedAt: number } | null>;
+  set(key: string, payload: T[]): Promise<void>;
 }
 
-export interface Deps {
-  store: CacheStore;
+export interface Deps<T = Crossing> {
+  store: CacheStore<T>;
   /** Fetches from Overpass around `center` (already snapped) with `radius`. */
-  fetcher: (center: LatLng, radius: number, limit: number) => Promise<Crossing[]>;
+  fetcher: (center: LatLng, radius: number, limit: number) => Promise<T[]>;
   now?: () => number;
   log?: (msg: string, err?: unknown) => void;
   staleAfterMs?: number;
+  /** Results returned at most (FINAL_LIMIT when absent). */
+  finalLimit?: number;
 }
 
 /** Rejects when `promise` takes longer than `ms`. The promise itself keeps running. */
@@ -82,8 +84,8 @@ function worthTrying(found: number, step: number, next: number): boolean {
 }
 
 type Source = "cache" | "overpass" | "stale-cache";
-export interface CachedAnswer {
-  crossings: Crossing[];
+export interface CachedAnswer<T = Crossing> {
+  crossings: T[];
   source: Source;
 }
 
@@ -151,14 +153,19 @@ export async function peekCrossings(
 }
 
 /** One cached query: `radius` is exactly what is asked for and stored. */
-async function cachedStep(deps: Deps, center: LatLng, radius: number): Promise<CachedAnswer> {
+export async function cachedStep<T extends LatLng = Crossing>(
+  deps: Deps<T>,
+  center: LatLng,
+  radius: number,
+  keyFor: (snapped: LatLng, radius: number) => string = cacheKey,
+): Promise<CachedAnswer<T>> {
   const now = deps.now ?? Date.now;
   const log = deps.log ?? (() => {});
   const snapped = snapCenter(center);
-  const key = cacheKey(snapped, radius);
+  const key = keyFor(snapped, radius);
 
   // The cache must never break a search: any store error is treated as a miss.
-  let cached: Awaited<ReturnType<CacheStore["get"]>> = null;
+  let cached: Awaited<ReturnType<CacheStore<T>["get"]>> = null;
   try {
     cached = await deps.store.get(key);
   } catch (e) {
@@ -168,7 +175,7 @@ async function cachedStep(deps: Deps, center: LatLng, radius: number): Promise<C
   if (cached) {
     const ttl = cached.payload.length === 0 ? TTL_EMPTY_MS : TTL_MS;
     if (now() - cached.fetchedAt < ttl) {
-      return { crossings: rebase(cached.payload, center, radius), source: "cache" };
+      return { crossings: rebase(cached.payload, center, radius, deps.finalLimit), source: "cache" };
     }
   }
 
@@ -180,12 +187,12 @@ async function cachedStep(deps: Deps, center: LatLng, radius: number): Promise<C
     } catch (e) {
       log("cache write failed", e);
     }
-    return { crossings: rebase(fresh, center, radius), source: "overpass" };
+    return { crossings: rebase(fresh, center, radius, deps.finalLimit), source: "overpass" };
   } catch (e) {
     // Overpass is down but we have an old answer: better than an error.
     if (cached) {
       log("overpass failed, serving stale cache", e);
-      return { crossings: rebase(cached.payload, center, radius), source: "stale-cache" };
+      return { crossings: rebase(cached.payload, center, radius, deps.finalLimit), source: "stale-cache" };
     }
     throw e;
   }

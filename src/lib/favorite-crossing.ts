@@ -1,10 +1,23 @@
 import type { Crossing, CrossingType } from "./crossings";
+import { isPlaceKind, type PowerPlace } from "./places";
 
 export interface SavedCrossing {
   osm_node_id: number | null;
   crossing_type: string;
   latitude: number;
   longitude: number;
+}
+
+/** A saved power place, or null when the favorite is a crossing. */
+export function favoritePlace(favorite: SavedCrossing & { name: string | null }): PowerPlace | null {
+  if (!isPlaceKind(favorite.crossing_type)) return null;
+  return {
+    id: favorite.osm_node_id ?? 0,
+    lat: favorite.latitude,
+    lng: favorite.longitude,
+    kind: favorite.crossing_type,
+    name: favorite.name ?? undefined,
+  };
 }
 
 /** Saved coordinates open immediately; never guess traffic or another place's identity. */

@@ -37,3 +37,4 @@
 - Keep public contact details in site.ts so privacy links have one source of truth.
 - Widen a 5 km crossing search in steps (crossings-cache.ts) and stop at 200 results, because the full circle is too heavy for the public Overpass servers.
 - Keep the map tab's results, filters and position in map-session.ts, written only by browser effects, since on the server that module is shared by every visitor.
+- Keep power places (Pontos de força) in places.ts: kinds, query, reading and texts live together, and placeId() keeps node, way and relation ids apart because favorites and reviews are stored by that number. Change the "p1" cache prefix when those rules change.
