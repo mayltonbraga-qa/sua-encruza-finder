@@ -20,16 +20,15 @@ export interface KeyValueStore {
 export const LOCAL_CACHE_PREFIX = "se.crossings.";
 export const LOCAL_CACHE_MAX_ENTRIES = 10;
 
-export function createLocalCrossingStore<T = Crossing>(
+export function createLocalCrossingStore(
   storage: KeyValueStore,
   now: () => number = Date.now,
-  prefix: string = LOCAL_CACHE_PREFIX,
-): CacheStore<T> {
-  const read = (key: string): { payload: T[]; fetchedAt: number } | null => {
+): CacheStore {
+  const read = (key: string): { payload: Crossing[]; fetchedAt: number } | null => {
     try {
-      const raw = storage.getItem(prefix + key);
+      const raw = storage.getItem(LOCAL_CACHE_PREFIX + key);
       if (!raw) return null;
-      const parsed = JSON.parse(raw) as { payload: T[]; fetchedAt: number };
+      const parsed = JSON.parse(raw) as { payload: Crossing[]; fetchedAt: number };
       if (!Array.isArray(parsed.payload) || !Number.isFinite(parsed.fetchedAt)) return null;
       return parsed;
     } catch {
@@ -43,15 +42,15 @@ export function createLocalCrossingStore<T = Crossing>(
     async set(key, payload) {
       try {
         storage.setItem(
-          prefix + key,
+          LOCAL_CACHE_PREFIX + key,
           JSON.stringify({ payload, fetchedAt: now() }),
         );
         // Prune the oldest entries so the cache never grows without bound.
         const entries: Array<{ key: string; fetchedAt: number }> = [];
         for (let i = 0; i < storage.length; i++) {
           const k = storage.key(i);
-          if (!k?.startsWith(prefix)) continue;
-          const e = read(k.slice(prefix.length));
+          if (!k?.startsWith(LOCAL_CACHE_PREFIX)) continue;
+          const e = read(k.slice(LOCAL_CACHE_PREFIX.length));
           if (e) entries.push({ key: k, fetchedAt: e.fetchedAt });
         }
         entries.sort((a, b) => b.fetchedAt - a.fetchedAt);

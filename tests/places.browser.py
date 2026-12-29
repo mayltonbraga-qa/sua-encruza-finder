@@ -1,4 +1,4 @@
-"""Pontos de força no app real, com servidor, banco e Google Maps simulados.
+"""Pontos de força no app real, com arquivos de lugares, servidor, banco e Google Maps simulados.
 Uso: bun run dev (porta 8080) e python3 tests/places.browser.py"""
 import asyncio
 import json
@@ -14,10 +14,13 @@ OUT.mkdir(parents=True, exist_ok=True)
 DB = next(l.split('=', 1)[1].strip().strip('"') for l in Path('.env').read_text().splitlines() if l.startswith('VITE_SUPABASE_URL')).rstrip('/')
 W = 100_000_000_000_000
 PLACES = [
-    (W + 1, 'mata', 'Floresta da Tijuca', 430, {}), (2, 'mina', None, 606, {}), (W + 3, 'lago', 'Lagoa Rodrigo de Freitas', 620, {}),
+    (W + 1, 'mata', 'Floresta da Tijuca', 430, {}), (2, 'mina', None, 600, {}), (W + 3, 'lago', 'Lagoa Rodrigo de Freitas', 620, {}),
     (4, 'cachoeira', 'Cachoeira dos Primatas', 991, {}), (5, 'cachoeira', None, 1622, {}), (W + 6, 'praia', 'Praia do Leblon', 2334, {}),
     (W + 7, 'cemiterio', 'Cemitério de São João Batista', 3371, {'hours': 'Mo-Su 07:00-17:00'}), (8, 'cachoeira', 'Cachoeira Longe', 9000, {}),
 ]
+KINDS = ['cachoeira', 'praia', 'mina', 'mata', 'lago', 'rio', 'mangue', 'cemiterio']
+# the file of the square -44,-23 to -43,-22, as scripts/build-places.py writes it. It rounds to about 11 m.
+TILE = json.dumps({'v': 'x', 'p': [[i, KINDS.index(k), n or 0, x.get('hours', 0), [[7770, round((-22.966 + d / 111195 + 23) * 10000)]]] for i, k, n, d, x in PLACES]})
 FAKE_MAPS = '''
 window.markers = new Set(); window.pins = () => [...window.markers].filter(m => m.o.map === window.map); window.zooms = [];
 class M { constructor(el, o) { this.o = o; window.map = this; window.zooms.push(o.zoom); } setCenter() {} getCenter() { return null; } setZoom(z) { window.zooms.push(z); } setOptions() {} panTo() {} addListener() {} }
@@ -31,6 +34,17 @@ class Backend:
     def __init__(self):
         self.fail = False
         self.bodies = []
+        self.files = []
+
+    async def file(self, route):
+        name = route.request.url.split('/')[-1]
+        self.files.append(name)
+        if self.fail:
+            await route.fulfill(status=503, body='x')
+        elif name == '-44_-23.json':
+            await route.fulfill(status=200, content_type='application/json', body=TILE)
+        else:
+            await route.fulfill(status=404, body='')
 
     async def rpc(self, route):
         body = route.request.post_data or ''
@@ -40,14 +54,7 @@ class Backend:
         else:
             r = int(radius[1])
             self.bodies.append(r)
-            if self.fail:
-                value = {'ok': False, 'reason': 'Overpass fora'}
-            elif r >= 5000:
-                value = {'ok': True, 'source': 'overpass', 'places': [
-                    {'id': i, 'kind': k, 'lat': -22.966 + d / 110540, 'lng': -43.223, 'distanceMeters': d, **({'name': n} if n else {}), **x}
-                    for i, k, n, d, x in PLACES if d <= r]}
-            else:
-                value = {'ok': True, 'source': 'overpass', 'crossings': [{'id': 1000, 'lat': -22.966, 'lng': -43.223, 'type': 'cruz', 'degree': 4, 'streets': ['Rua A', 'Rua B'], 'distanceMeters': 5, 'traffic': 'baixa', 'isolated': True}]}
+            value = {'ok': True, 'source': 'overpass', 'crossings': [{'id': 1000, 'lat': -22.966, 'lng': -43.223, 'type': 'cruz', 'degree': 4, 'streets': ['Rua A', 'Rua B'], 'distanceMeters': 5, 'traffic': 'baixa', 'isolated': True}]}
         await route.fulfill(status=200, content_type='application/json', body=json.dumps({'result': value, 'context': {}}))
 
 
@@ -59,6 +66,7 @@ async def new_page(browser, b, **opts):
     await context.route('https://www.google.com/**', lambda r: r.fulfill(status=200, content_type='text/html', body=''))
     await context.route('**/api/interpreter', lambda r: r.fulfill(status=503, body='x'))
     await context.route('**/_serverFn/**', b.rpc)
+    await context.route('**/places/*.json', b.file)
     await context.route(DB + '/**', lambda r: r.fulfill(status=200, headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*'}, content_type='application/json', body='[]'))
     page = await context.new_page()
     page.problems = []
@@ -74,7 +82,7 @@ async def journey(browser):
     page = await new_page(browser, b)
     button = lambda n: page.get_by_role('button', name=n, exact=True)
     await expect(button('Encruzilhadas')).to_have_attribute('aria-pressed', 'true')
-    assert set(b.bodies) == {1000}, b.bodies
+    assert set(b.bodies) == {1000} and not b.files, (b.bodies, b.files)
     print('PASS opens on Encruzilhadas and does not ask for places')
     await button('Pontos de força').click()
     await expect(page.get_by_text('7 lugares', exact=True)).to_be_visible()
@@ -86,8 +94,8 @@ async def journey(browser):
     print('PASS places on the list and on the map, zoomed out')
     text = await page.locator('section', has=button('Pontos de força')).inner_text()
     assert 'sem nome' not in text.lower(), text
-    await expect(page.get_by_role('button', name='Mina de água · 606 m')).to_be_visible()
-    assert text.count('606 m') == 1, text
+    await expect(page.get_by_role('button', name='Mina de água · 600 m')).to_be_visible()
+    assert text.count('600 m') == 1, text
     print('PASS a place without a name has an automatic one, and the distance is not repeated')
     await page.wait_for_timeout(300)
     await page.screenshot(path=OUT / 'todos.png', full_page=True)
@@ -98,11 +106,11 @@ async def journey(browser):
     assert await page.evaluate('window.pins().length') == 3
     await button('10 km').click()
     await expect(page.get_by_text('3 lugares', exact=True)).to_be_visible()
-    asked = len(b.bodies)
+    asked = len(b.files)
     await button('5 km').click()
     await expect(page.get_by_text('2 lugares', exact=True)).to_be_visible()
     await page.wait_for_timeout(300)
-    assert len(b.bodies) == asked, 'a smaller radius asked the server'
+    assert len(b.files) == asked, 'a smaller radius loaded files again'
     print('PASS kind filter and distances; a smaller one comes from the list')
     await button('Mangue').click()
     await expect(page.get_by_text('Nenhum mangue registrado em até 5 km. Aumente a distância para procurar mais longe.')).to_be_visible()
@@ -138,31 +146,42 @@ async def journey(browser):
 
     # another tab and back
     await button('Praia').click()
-    asked = len(b.bodies)
+    asked = len(b.files)
     await page.get_by_role('link', name='Favoritos').click()
     await expect(page.get_by_text('Entre para salvar favoritos')).to_be_visible()
     await page.get_by_role('link', name='Mapa').click()
     await expect(page.get_by_text('1 lugar', exact=True)).to_be_visible()
     await expect(button('Praia')).to_have_attribute('aria-pressed', 'true')
     await page.wait_for_timeout(300)
-    assert len(b.bodies) == asked, 'searched again'
+    assert len(b.files) == asked, 'searched again'
     print('PASS comes back from Favoritos with the filter and without a new search')
 
-    # source down
+    # the file is already here: a wider distance works even without internet
     b.fail = True
     await button('20 km').click()
-    await expect(page.get_by_text('Não foi possível buscar em até 20 km agora.', exact=False)).to_be_visible()
-    await expect(page.get_by_role('button', name='Praia do Leblon')).to_be_visible()
-    b.fail = False
-    await button('Tentar novamente').click()
     await expect(page.get_by_text('Não foi possível', exact=False)).to_have_count(0)
-    print('PASS failure keeps the list and can be retried')
+    await expect(page.get_by_role('button', name='Praia do Leblon')).to_be_visible()
+    print('PASS a wider distance uses the file already loaded')
     await button('Encruzilhadas').click()
     await expect(page.get_by_text('1 ponto', exact=True)).to_be_visible()
     size = await page.evaluate('window.pins().length')
     assert size == 2, size
     assert not page.problems, page.problems
     print('PASS back to the crossings')
+    await page.context.close()
+
+
+async def failure(browser):
+    b = Backend()
+    b.fail = True
+    page = await new_page(browser, b)
+    await page.get_by_role('button', name='Pontos de força', exact=True).click()
+    await expect(page.get_by_text('Não foi possível carregar os pontos de força.', exact=False)).to_be_visible()
+    b.fail = False
+    await page.get_by_role('button', name='Tentar novamente').click()
+    await expect(page.get_by_text('7 lugares', exact=True)).to_be_visible()
+    await expect(page.get_by_text('Não foi possível', exact=False)).to_have_count(0)
+    print('PASS a failure says so and can be retried')
     await page.context.close()
 
 
@@ -179,7 +198,7 @@ async def dark(browser):
 async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch()
-        await asyncio.gather(journey(browser), dark(browser))
+        await asyncio.gather(journey(browser), failure(browser), dark(browser))
         await browser.close()
     print('ALL PASSED')
 

@@ -1,14 +1,13 @@
-import { cachedStep, rebase, snapCenter, type CachedAnswer, type Deps } from "./crossings-cache";
 import { formatDistance, haversine, type Crossing } from "./crossings";
-import { runOverpass, type OsmElement } from "./overpass";
 
 // "Pontos de força": places of nature and cemeteries, from OpenStreetMap. Pure TypeScript, no DOM.
+// The data is a copy kept in public/places (see place-tiles.ts): the public map servers are too slow for it.
 
 export const PLACE_KINDS = ["cachoeira", "praia", "mina", "mata", "lago", "rio", "mangue", "cemiterio"] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 
 export interface PowerPlace {
-  id: number; // OSM id, see placeId()
+  id: number; // OSM id; ways + 1e14 and relations + 2e14, because their numbers overlap (scripts/build-places.py)
   lat: number;
   lng: number;
   kind: PlaceKind;
@@ -92,82 +91,16 @@ export function cemeteryCare(hours?: string): string[] {
 export const PLACE_RADII = [5000, 10000, 20000] as const;
 /** Kept per kind, so hundreds of rivers or mangrove patches never hide the only waterfall. */
 const MAX_PER_KIND = 60;
-const MAX_PLACES = PLACE_KINDS.length * MAX_PER_KIND;
 
 type LatLng = { lat: number; lng: number };
 
-// ---------------------------------------------------------------------------
-// Query
-// ---------------------------------------------------------------------------
-
-const NOT_A_LAKE = "^(river|canal|stream|stream_pool|reservoir|basin|wastewater|ditch|moat|lock|fountain|reflecting_pool|fish_pass|pool)$";
-
-export function buildPlacesQuery(center: LatLng, radiusMeters: number): string {
-  const r = Math.round(radiusMeters);
-  const near = `(around:${r},${center.lat},${center.lng})`;
-  const open = '["access"!~"^(private|no)$"]';
-  // Only the part of long rivers and big forests inside the search box is downloaded.
-  const dLat = r / 110540;
-  const dLng = r / (111320 * Math.max(Math.cos((center.lat * Math.PI) / 180), 0.2));
-  const box = [center.lat - dLat, center.lng - dLng, center.lat + dLat, center.lng + dLng].map((v) => v.toFixed(5)).join(",");
-  // Beaches, woods, lakes and rivers need a name: unnamed ones are mostly sand courts, plots and farm ponds.
-  return `[out:json][timeout:25];
-(
-nwr["waterway"="waterfall"]${open}${near};
-nwr["natural"="spring"]${open}${near};
-nwr["natural"="beach"]["name"]${open}${near};
-nwr["natural"="wood"]["name"]${open}${near};
-nwr["landuse"="forest"]["name"]${open}${near};
-nwr["natural"="water"]["name"]["water"!~"${NOT_A_LAKE}"]${open}${near};
-way["waterway"="river"]["name"]["tunnel"!~"."]${near};
-nwr["wetland"="mangrove"]${open}${near};
-nwr["landuse"="cemetery"]${open}${near};
-nwr["amenity"="grave_yard"]${open}${near};
-);
-out geom(${box}) qt;`;
-}
-
-// ---------------------------------------------------------------------------
-// Reading the answer
-// ---------------------------------------------------------------------------
-
-export function kindOf(tags: Record<string, string> = {}): PlaceKind | null {
-  if (tags.waterway === "waterfall") return "cachoeira";
-  if (tags.landuse === "cemetery" || tags.amenity === "grave_yard") {
-    return tags.cemetery === "pet" || /\b(animal|animais|pet|pets)\b/i.test(tags.name ?? "") ? null : "cemiterio";
-  }
-  if (tags.wetland === "mangrove") return "mangue";
-  if (tags.natural === "spring") return "mina";
-  if (tags.natural === "beach") return "praia";
-  if (tags.waterway === "river") return "rio";
-  if (tags.natural === "water") return "lago";
-  if (tags.natural === "wood" || tags.landuse === "forest") return "mata";
-  return null;
-}
-
-/** One number for nodes, ways and relations, whose OSM ids overlap. Favorites and reviews are stored by it. */
-export function placeId(type: OsmElement["type"], id: number): number {
-  return id + (type === "way" ? 1e14 : type === "relation" ? 2e14 : 0);
-}
-
-/** Lines of the element; a gap (point outside the box) splits a line. */
-function linesOf(el: OsmElement): LatLng[][] {
-  const lines: LatLng[][] = [];
-  const add = (geometry?: Array<{ lat: number; lon: number } | null>) => {
-    let line: LatLng[] = [];
-    for (const g of geometry ?? []) {
-      if (g) line.push({ lat: g.lat, lng: g.lon });
-      else if (line.length) { lines.push(line); line = []; }
-    }
-    if (line.length) lines.push(line);
-  };
-  add(el.geometry);
-  for (const m of el.members ?? []) {
-    add(m.geometry);
-    if (m.lat != null && m.lon != null) lines.push([{ lat: m.lat, lng: m.lon }]);
-  }
-  if (el.lat != null && el.lon != null) lines.push([{ lat: el.lat, lng: el.lon }]);
-  return lines;
+/** A place as stored: every line or point it is made of. */
+export interface StoredPlace {
+  id: number;
+  kind: PlaceKind;
+  name?: string;
+  hours?: string;
+  lines: LatLng[][];
 }
 
 /** The point of the lines closest to `from`: a river or a beach is as near as its nearest bank. */
@@ -194,33 +127,20 @@ export function nearestPoint(lines: LatLng[][], from: LatLng): LatLng | null {
   return best;
 }
 
-function middle(lines: LatLng[][]): LatLng | null {
-  const all = lines.flat();
-  if (all.length === 0) return null;
-  const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
-  return { lat: mid(all.map((p) => p.lat)), lng: mid(all.map((p) => p.lng)) };
-}
-
 /** Pieces of the same place, by kind: the same name this close is one place drawn in parts. */
 const SAME_NAME_M = 1000;
 const SAME_UNNAMED_M: Partial<Record<PlaceKind, number>> = { mangue: 1000, cemiterio: 100, mina: 20, cachoeira: 20 };
 
 const nameKey = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
-export function readPlaces(elements: OsmElement[], center: LatLng, radiusMeters: number): PowerPlace[] {
+/** Places within the radius, nearest first, measured from the person to the closest bank, edge or point. */
+export function nearestPlaces(stored: Iterable<StoredPlace>, center: LatLng, radiusMeters: number): PowerPlace[] {
   const found: Array<PowerPlace & { distanceMeters: number }> = [];
-  for (const el of elements) {
-    const kind = kindOf(el.tags);
-    if (!kind) continue;
-    const lines = linesOf(el);
-    // A cemetery is reached by its gate, not its nearest wall: use the middle and let the route find it.
-    const point = kind === "cemiterio" ? middle(lines) : nearestPoint(lines, center);
+  for (const { lines, ...place } of stored) {
+    const point = nearestPoint(lines, center);
     if (!point) continue;
     const distanceMeters = haversine(center, point);
-    if (distanceMeters > radiusMeters) continue;
-    const name = el.tags?.name?.trim();
-    const hours = el.tags?.opening_hours?.trim();
-    found.push({ id: placeId(el.type, el.id), ...point, kind, ...(name && { name }), ...(hours && { hours: hours.slice(0, 120) }), distanceMeters });
+    if (distanceMeters <= radiusMeters) found.push({ ...place, ...point, distanceMeters });
   }
   found.sort((a, b) => a.distanceMeters - b.distanceMeters);
 
@@ -231,6 +151,7 @@ export function readPlaces(elements: OsmElement[], center: LatLng, radiusMeters:
     const same = perKind.get(p.kind) ?? [];
     perKind.set(p.kind, same);
     const repeated = same.some((k) => {
+      if (k.id === p.id) return true; // the same place, cut in two by the edge of a file
       if (p.name && k.name) return nameKey(p.name) === nameKey(k.name) && (p.kind === "rio" || haversine(p, k) <= SAME_NAME_M);
       return !p.name && !k.name && haversine(p, k) <= (SAME_UNNAMED_M[p.kind] ?? 0);
     });
@@ -238,33 +159,7 @@ export function readPlaces(elements: OsmElement[], center: LatLng, radiusMeters:
     same.push(p);
     kept.push(p);
   }
-  return kept.map(({ distanceMeters: _d, ...p }) => p);
-}
-
-export async function fetchPlaces(center: LatLng, radiusMeters: number): Promise<PowerPlace[]> {
-  return readPlaces(await runOverpass(buildPlacesQuery(center, radiusMeters)), center, radiusMeters);
-}
-
-// ---------------------------------------------------------------------------
-// Cache: same grid and expiry as the crossings, other keys. Change the prefix when the rules above change.
-// ---------------------------------------------------------------------------
-
-export function placesKey(snapped: LatLng, radius: number): string {
-  return `p1:${snapped.lat.toFixed(4)}:${snapped.lng.toFixed(4)}:${radius}`;
-}
-
-export function snapPlaceRadius(radius: number): number {
-  return PLACE_RADII.find((r) => radius <= r) ?? PLACE_RADII[PLACE_RADII.length - 1];
-}
-
-export function getPlacesCached(deps: Deps<PowerPlace>, center: LatLng, radius: number): Promise<CachedAnswer<PowerPlace>> {
-  return cachedStep({ ...deps, finalLimit: MAX_PLACES }, center, snapPlaceRadius(radius), placesKey);
-}
-
-/** Last answer stored for this place, at any age. */
-export async function peekPlaces(store: Deps<PowerPlace>["store"], center: LatLng, radius: number): Promise<PowerPlace[] | null> {
-  const cached = await store.get(placesKey(snapCenter(center), radius)).catch(() => null);
-  return cached && cached.payload.length > 0 ? rebase(cached.payload, center, radius, MAX_PLACES) : null;
+  return kept;
 }
 
 export function countKinds(places: PowerPlace[]): Record<PlaceKind, number> {
