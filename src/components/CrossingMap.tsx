@@ -1,12 +1,18 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { getMapStyle, loadGoogleMaps, prefersDark } from "@/lib/google-maps";
 import type { Crossing } from "@/lib/crossings";
+import { pinUrl } from "@/lib/place-icons";
+import { PLACE_INFO, placeName, type PowerPlace } from "@/lib/places";
 
 interface Props {
   center: { lat: number; lng: number } | null;
   /** Shown (still) while `center` is null, so the screen is never an empty box. */
   idleView?: { lat: number; lng: number; zoom: number };
   crossings: Crossing[];
+  places?: PowerPlace[];
+  onSelectPlace?: (p: PowerPlace) => void;
+  /** Zoom around `center`: power places are farther apart than crossings. */
+  zoom?: number;
   selectedId?: number | null;
   onSelect?: (c: Crossing) => void;
   onCenterChange?: (c: { lat: number; lng: number }) => void;
@@ -34,12 +40,16 @@ function markerLook(g: any, type: Crossing["type"], isSel: boolean) {
   };
 }
 
+const NO_PLACES: PowerPlace[] = [];
+
 // memo: typing in the search box re-renders the page, and must not touch the map or its markers.
-export const CrossingMap = memo(function CrossingMap({ center, idleView, crossings, selectedId, onSelect, onCenterChange }: Props) {
+export const CrossingMap = memo(function CrossingMap({ center, idleView, crossings, places = NO_PLACES, onSelectPlace, zoom = 16, selectedId, onSelect, onCenterChange }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const userMarkerRef = useRef<any>(null);
   const markersRef = useRef<Map<number, { marker: any; look: string }>>(new Map());
+  const placeMarkersRef = useRef<Map<number, { marker: any; selected: boolean }>>(new Map());
+  const zoomRef = useRef(zoom);
   // Crossings can arrive before the map does: draw them as soon as it exists.
   const [mapReady, setMapReady] = useState(false);
   const resizeRef = useRef<ResizeObserver | null>(null);
@@ -56,7 +66,7 @@ export const CrossingMap = memo(function CrossingMap({ center, idleView, crossin
         mapRef.current = new g.maps.Map(ref.current, {
           center: view,
           // idle (no position yet): a still map of Brazil, nothing to pan or zoom
-          zoom: center ? 16 : (idleView?.zoom ?? 4),
+          zoom: center ? zoomRef.current : (idleView?.zoom ?? 4),
           disableDefaultUI: true,
           zoomControl: !!center,
           // The default corner is where the page puts "Localizar".
@@ -98,7 +108,7 @@ export const CrossingMap = memo(function CrossingMap({ center, idleView, crossin
         const m = mapRef.current;
         m.setOptions({ gestureHandling: "greedy", zoomControl: true });
         m.setCenter(center);
-        m.setZoom(16);
+        m.setZoom(zoomRef.current);
         if (m.getHeading?.()) m.setHeading(0);
         if (m.getTilt?.()) m.setTilt(0);
         g.maps.event.trigger(m, "resize");
@@ -161,10 +171,52 @@ export const CrossingMap = memo(function CrossingMap({ center, idleView, crossin
   }, [crossings, selectedId, onSelect, mapReady]);
 
   useEffect(() => {
+    if (zoomRef.current === zoom) return;
+    zoomRef.current = zoom;
+    if (!mapRef.current || !center) return;
+    mapRef.current.setCenter(center);
+    mapRef.current.setZoom(zoom);
+  }, [zoom, center]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || typeof window === "undefined" || !window.google) return;
+    const g = window.google;
+    const seen = new Set<number>();
+    places.forEach((p, i) => {
+      seen.add(p.id);
+      const selected = p.id === selectedId;
+      const drawn = placeMarkersRef.current.get(p.id);
+      if (drawn && drawn.selected === selected) return;
+      const size = selected ? [44, 54] : [32, 40];
+      const icon = {
+        url: pinUrl(p.kind, PLACE_INFO[p.kind].color),
+        scaledSize: new g.maps.Size(size[0], size[1]),
+        anchor: new g.maps.Point(size[0] / 2, size[1] - 1),
+      };
+      const zIndex = selected ? 900 : 500 - Math.min(i, 400); // the nearest one stays on top
+      if (drawn) {
+        drawn.marker.setIcon(icon);
+        drawn.marker.setZIndex(zIndex);
+        drawn.selected = selected;
+        return;
+      }
+      const marker = new g.maps.Marker({ position: { lat: p.lat, lng: p.lng }, map, icon, zIndex, title: placeName(p) });
+      marker.addListener("click", () => onSelectPlace?.(p));
+      placeMarkersRef.current.set(p.id, { marker, selected });
+    });
+    for (const [id, { marker }] of placeMarkersRef.current) {
+      if (seen.has(id)) continue;
+      marker.setMap(null);
+      placeMarkersRef.current.delete(id);
+    }
+  }, [places, selectedId, onSelectPlace, mapReady]);
+
+  useEffect(() => {
     if (!mapRef.current || !selectedId) return;
-    const c = crossings.find((x) => x.id === selectedId);
+    const c = crossings.find((x) => x.id === selectedId) ?? places.find((x) => x.id === selectedId);
     if (c) mapRef.current.panTo({ lat: c.lat, lng: c.lng });
-  }, [selectedId, crossings]);
+  }, [selectedId, crossings, places]);
 
   return <div ref={ref} className="absolute inset-0 bg-graphite" />;
 });

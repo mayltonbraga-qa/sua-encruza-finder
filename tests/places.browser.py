@@ -1,0 +1,186 @@
+"""Pontos de força no app real, com servidor, banco e Google Maps simulados.
+Uso: bun run dev (porta 8080) e python3 tests/places.browser.py"""
+import asyncio
+import json
+import re
+from pathlib import Path
+from urllib.parse import unquote
+from playwright.async_api import async_playwright, expect
+
+expect.set_options(timeout=15000)
+APP = 'http://localhost:8080'
+OUT = Path('/tmp/browser/places')
+OUT.mkdir(parents=True, exist_ok=True)
+DB = next(l.split('=', 1)[1].strip().strip('"') for l in Path('.env').read_text().splitlines() if l.startswith('VITE_SUPABASE_URL')).rstrip('/')
+W = 100_000_000_000_000
+PLACES = [
+    (W + 1, 'mata', 'Floresta da Tijuca', 430, {}), (2, 'mina', None, 606, {}), (W + 3, 'lago', 'Lagoa Rodrigo de Freitas', 620, {}),
+    (4, 'cachoeira', 'Cachoeira dos Primatas', 991, {}), (5, 'cachoeira', None, 1622, {}), (W + 6, 'praia', 'Praia do Leblon', 2334, {}),
+    (W + 7, 'cemiterio', 'Cemitério de São João Batista', 3371, {'hours': 'Mo-Su 07:00-17:00'}), (8, 'cachoeira', 'Cachoeira Longe', 9000, {}),
+]
+FAKE_MAPS = '''
+window.markers = new Set(); window.pins = () => [...window.markers].filter(m => m.o.map === window.map); window.zooms = [];
+class M { constructor(el, o) { this.o = o; window.map = this; window.zooms.push(o.zoom); } setCenter() {} getCenter() { return null; } setZoom(z) { window.zooms.push(z); } setOptions() {} panTo() {} addListener() {} }
+class K { constructor(o) { this.o = o; window.markers.add(this); } setMap(m) { if (!m) window.markers.delete(this); } setIcon(i) { this.o.icon = i; } setZIndex() {} setPosition() {} addListener(n, f) { this.click = f; } }
+window.google = { maps: { Map: M, Marker: K, Size: class { constructor(w, h) { this.w = w; } }, Point: class {}, SymbolPath: { CIRCLE: 0 }, ControlPosition: { RIGHT_CENTER: 1 }, event: { trigger() {} } } };
+window.__initSuaEncruzaMap();
+'''
+
+
+class Backend:
+    def __init__(self):
+        self.fail = False
+        self.bodies = []
+
+    async def rpc(self, route):
+        body = route.request.post_data or ''
+        radius = re.search(r'\b(500|1000|5000|10000|20000)\b', body)
+        if route.request.method != 'POST':
+            value = {'lat': None, 'lng': None, 'address': 'Rua A, 1', 'area': 'Jardim Botânico, Rio de Janeiro', 'municipality': None}
+        else:
+            r = int(radius[1])
+            self.bodies.append(r)
+            if self.fail:
+                value = {'ok': False, 'reason': 'Overpass fora'}
+            elif r >= 5000:
+                value = {'ok': True, 'source': 'overpass', 'places': [
+                    {'id': i, 'kind': k, 'lat': -22.966 + d / 110540, 'lng': -43.223, 'distanceMeters': d, **({'name': n} if n else {}), **x}
+                    for i, k, n, d, x in PLACES if d <= r]}
+            else:
+                value = {'ok': True, 'source': 'overpass', 'crossings': [{'id': 1000, 'lat': -22.966, 'lng': -43.223, 'type': 'cruz', 'degree': 4, 'streets': ['Rua A', 'Rua B'], 'distanceMeters': 5, 'traffic': 'baixa', 'isolated': True}]}
+        await route.fulfill(status=200, content_type='application/json', body=json.dumps({'result': value, 'context': {}}))
+
+
+async def new_page(browser, b, **opts):
+    context = await browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, **opts)
+    await context.add_init_script("if(location.origin==='%s')localStorage.setItem('se.geoConsent','denied')" % APP)
+    await context.route('https://maps.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/javascript', body=FAKE_MAPS))
+    await context.route('https://fonts.googleapis.com/**', lambda r: r.abort())
+    await context.route('https://www.google.com/**', lambda r: r.fulfill(status=200, content_type='text/html', body=''))
+    await context.route('**/api/interpreter', lambda r: r.fulfill(status=503, body='x'))
+    await context.route('**/_serverFn/**', b.rpc)
+    await context.route(DB + '/**', lambda r: r.fulfill(status=200, headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*'}, content_type='application/json', body='[]'))
+    page = await context.new_page()
+    page.problems = []
+    page.on('pageerror', lambda e: page.problems.append(str(e)))
+    await page.goto(f'{APP}/?lat=-22.966&lng=-43.223', wait_until='domcontentloaded')
+    await expect(page.get_by_text('1 ponto', exact=True)).to_be_visible()
+    await expect(page.get_by_role('status', name='Preparando o mapa', exact=True)).to_have_count(0)
+    return page
+
+
+async def journey(browser):
+    b = Backend()
+    page = await new_page(browser, b)
+    button = lambda n: page.get_by_role('button', name=n, exact=True)
+    await expect(button('Encruzilhadas')).to_have_attribute('aria-pressed', 'true')
+    assert set(b.bodies) == {1000}, b.bodies
+    print('PASS opens on Encruzilhadas and does not ask for places')
+    await button('Pontos de força').click()
+    await expect(page.get_by_text('7 lugares', exact=True)).to_be_visible()
+    # the user marker + 7 pins, no crossing left
+    assert await page.evaluate('window.pins().length') == 8, await page.evaluate('window.pins().length')
+    icons = await page.evaluate("[...window.markers].map(m => m.o.icon.url).filter(Boolean)")
+    assert len(icons) == 7 and all('<svg' in unquote(i) for i in icons)
+    assert (await page.evaluate('window.zooms')).pop() == 12
+    print('PASS places on the list and on the map, zoomed out')
+    text = await page.locator('section', has=button('Pontos de força')).inner_text()
+    assert 'sem nome' not in text.lower(), text
+    await expect(page.get_by_role('button', name='Mina de água · 606 m')).to_be_visible()
+    assert text.count('606 m') == 1, text
+    print('PASS a place without a name has an automatic one, and the distance is not repeated')
+    await page.wait_for_timeout(300)
+    await page.screenshot(path=OUT / 'todos.png', full_page=True)
+
+    await button('Cachoeira').click()
+    await expect(page.get_by_role('heading', name='Cachoeiras próximas')).to_be_visible()
+    await expect(page.get_by_text('2 lugares', exact=True)).to_be_visible()
+    assert await page.evaluate('window.pins().length') == 3
+    await button('10 km').click()
+    await expect(page.get_by_text('3 lugares', exact=True)).to_be_visible()
+    asked = len(b.bodies)
+    await button('5 km').click()
+    await expect(page.get_by_text('2 lugares', exact=True)).to_be_visible()
+    await page.wait_for_timeout(300)
+    assert len(b.bodies) == asked, 'a smaller radius asked the server'
+    print('PASS kind filter and distances; a smaller one comes from the list')
+    await button('Mangue').click()
+    await expect(page.get_by_text('Nenhum mangue registrado em até 5 km. Aumente a distância para procurar mais longe.')).to_be_visible()
+    print('PASS empty kind explains what to do')
+
+    sheet = page.get_by_role('dialog')
+    await button('Todos').click()
+    await page.get_by_role('button', name='Cachoeira dos Primatas').click()
+    await expect(sheet.get_by_text('Oxum')).to_be_visible()
+    await expect(sheet.get_by_text('Pode variar conforme a tradição.')).to_be_visible()
+    await expect(sheet.get_by_text('Deixe a oferenda fora da água e da margem.')).to_be_visible()
+    await expect(sheet.get_by_text('Movimento estimado')).to_have_count(0)
+    await expect(sheet.get_by_text('Comentários (0)')).to_be_visible()
+    await page.wait_for_timeout(500)
+    await page.screenshot(path=OUT / 'cachoeira.png')
+    await sheet.get_by_role('button', name='Fechar').click()
+    await expect(sheet).to_have_count(0)
+    print('PASS waterfall sheet')
+
+    await page.get_by_role('button', name='Cemitério de São João Batista').click()
+    await expect(sheet.get_by_text('Isso não quer dizer que oferendas sejam permitidas nele.', exact=False)).to_be_visible()
+    await expect(sheet.get_by_role('heading', name='Antes de ir ao cemitério')).to_be_visible()
+    await expect(sheet.get_by_text('seg a dom, 07:00 às 17:00', exact=False)).to_be_visible()
+    text = await sheet.inner_text()
+    assert not re.search(r'água|margem|decompõe|área particular', text), text
+    route = await sheet.get_by_role('link', name='Abrir rota no Google Maps').get_attribute('href')
+    assert 'walking' not in route, route
+    await page.wait_for_timeout(500)
+    await page.screenshot(path=OUT / 'cemiterio.png')
+    await sheet.get_by_role('button', name='Fechar').click()
+    await expect(sheet).to_have_count(0)
+    print('PASS cemetery has its own text and no nature care')
+
+    # another tab and back
+    await button('Praia').click()
+    asked = len(b.bodies)
+    await page.get_by_role('link', name='Favoritos').click()
+    await expect(page.get_by_text('Entre para salvar favoritos')).to_be_visible()
+    await page.get_by_role('link', name='Mapa').click()
+    await expect(page.get_by_text('1 lugar', exact=True)).to_be_visible()
+    await expect(button('Praia')).to_have_attribute('aria-pressed', 'true')
+    await page.wait_for_timeout(300)
+    assert len(b.bodies) == asked, 'searched again'
+    print('PASS comes back from Favoritos with the filter and without a new search')
+
+    # source down
+    b.fail = True
+    await button('20 km').click()
+    await expect(page.get_by_text('Não foi possível buscar em até 20 km agora.', exact=False)).to_be_visible()
+    await expect(page.get_by_role('button', name='Praia do Leblon')).to_be_visible()
+    b.fail = False
+    await button('Tentar novamente').click()
+    await expect(page.get_by_text('Não foi possível', exact=False)).to_have_count(0)
+    print('PASS failure keeps the list and can be retried')
+    await button('Encruzilhadas').click()
+    await expect(page.get_by_text('1 ponto', exact=True)).to_be_visible()
+    size = await page.evaluate('window.pins().length')
+    assert size == 2, size
+    assert not page.problems, page.problems
+    print('PASS back to the crossings')
+    await page.context.close()
+
+
+async def dark(browser):
+    page = await new_page(browser, Backend(), color_scheme='dark')
+    await page.get_by_role('button', name='Pontos de força', exact=True).click()
+    await expect(page.get_by_text('7 lugares', exact=True)).to_be_visible()
+    await page.wait_for_timeout(300)
+    await page.screenshot(path=OUT / 'escuro.png', full_page=True)
+    assert not page.problems, page.problems
+    await page.context.close()
+
+
+async def main():
+    async with async_playwright() as p:
+        browser = await p.chromium.launch()
+        await asyncio.gather(journey(browser), dark(browser))
+        await browser.close()
+    print('ALL PASSED')
+
+asyncio.run(main())

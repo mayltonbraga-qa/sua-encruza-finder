@@ -44,7 +44,7 @@ check("new share title/description kept AND image added", [home.includes("Tecnol
 // ---- the design changes the user made in Lovable survived
 const sheet = read("src/components/PlaceSheet.tsx");
 check("design: top action buttons, collapsible sections and route tracking are intact",
-  [sheet.includes('aria-label="Ações da encruzilhada"'), sheet.includes("<details"), sheet.includes("project.crossing_route_opened")], [true, true, true]);
+  [sheet.includes('"Ações da encruzilhada"'), sheet.includes("<details"), sheet.includes("project.crossing_route_opened")], [true, true, true]);
 check("PlaceSheet kept the readable movement colors", sheet.includes('baixa: "text-success-fg"'), true);
 const envEntries = read(".env.example").split("\n").filter((line) => line && !line.startsWith("#"));
 check("environment template names settings without storing their values", envEntries.every((line) => line.endsWith("=")), true);

@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.10.10** (2026-12-24). Versão em produção.
+**Versão atual: v1.11.1** (2026-12-29). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.10.10)
+## Totais desde o começo (v0.1.0 → v1.11.1)
 
-- **108 alterações**: 59 defeitos corrigidos, 18 funcionalidades novas, 31 melhorias.
+- **111 alterações**: 59 defeitos corrigidos, 20 funcionalidades novas, 32 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -33,12 +33,19 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.10.7 | 2026-12-24 | 1 | 0 | 0 | 1 |
 | 1.10.8 | 2026-12-24 | 10 | 0 | 3 | 13 |
 | 1.10.9 | 2026-12-24 | 1 | 0 | 0 | 1 |
-| 1.10.10 | 2026-12-24 | 1 | 0 | 0 | 1 |
-| **Total** | | **59** | **18** | **31** | **108** |
+| 1.11.0 | 2026-12-29 | 0 | 2 | 1 | 3 |
+| 1.11.1 | 2026-12-29 | 1 | 0 | 0 | 1 |
+| **Total** | | **59** | **20** | **32** | **111** |
 
-## v1.10.10 — 2026-12-24 — Busca repetida ao abrir pelo histórico
+## v1.11.1 — 2026-12-29 — Busca repetida ao abrir pelo histórico
 
 - [Defeito] Abrir uma busca pelo histórico do Perfil procurava as encruzilhadas duas vezes, gastando à toa a fonte pública; agora procura uma vez
+
+## v1.11.0 — 2026-12-29 — Pontos de força
+
+- [Novo] Botão "Pontos de força" ao lado de "Encruzilhadas": cachoeiras, praias, minas de água, matas, lagos e lagoas, rios, mangues e cemitérios em até 5, 10 ou 20 km, com filtro por tipo e ícone próprio no mapa e na lista
+- [Novo] Ficha do ponto de força com distância, como chegar, ligação mais comum ("Pode variar conforme a tradição") e cuidados no local; cemitério tem texto próprio sobre horário, regras e respeito
+- [Melhoria] Favoritos, avaliações e compartilhamento também funcionam para os pontos de força
 
 ## v1.10.9 — 2026-12-24 — Raio de 500 m sem depender da fonte
 

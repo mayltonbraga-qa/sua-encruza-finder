@@ -4,13 +4,15 @@ import { useServerFn } from "@tanstack/react-start";
 import { AppShell, ScreenHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { haversine, TYPE_SHORT, type Crossing } from "@/lib/crossings";
+import { haversine, TYPE_SHORT } from "@/lib/crossings";
+import { isPlace, isPlaceKind, PLACE_INFO, type Spot } from "@/lib/places";
+import { PlaceBadge } from "@/components/PlaceIcon";
 import { loadCenter } from "@/lib/last-center";
 import { getMapSession } from "@/lib/map-session";
 import { makeTapGuard } from "@/lib/tap-guard";
 import { toastRemoved } from "@/lib/undo-toast";
 import { restoreFavorite } from "@/lib/favorite-restore";
-import { favoriteCrossing } from "@/lib/favorite-crossing";
+import { favoriteCrossing, favoritePlace } from "@/lib/favorite-crossing";
 import { findCrossings } from "@/lib/crossings.functions";
 import { Trash2, Navigation, Heart, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
@@ -36,10 +38,10 @@ export const Route = createFileRoute("/favoritos")({
     meta: [
       { name: "twitter:card", content: "summary" },
       { property: "og:type", content: "website" },
-      { property: "og:description", content: "Sua lista pessoal de encruzilhadas salvas." },
+      { property: "og:description", content: "Sua lista pessoal de encruzilhadas e pontos de força salvos." },
       { property: "og:title", content: "Favoritos — Sua Encruza" },
       { title: "Favoritos — Sua Encruza" },
-      { name: "description", content: "Sua lista pessoal de encruzilhadas salvas." },
+      { name: "description", content: "Sua lista pessoal de encruzilhadas e pontos de força salvos." },
     ],
   }),
   component: FavoritesPage,
@@ -51,7 +53,7 @@ function FavoritesPage() {
   const [items, setItems] = useState<FavRow[] | null>(null);
   const [removing, setRemoving] = useState<string[]>([]);
   const [selected, setSelected] = useState<FavRow | null>(null);
-  const [crossing, setCrossing] = useState<Crossing | null>(null);
+  const [crossing, setCrossing] = useState<Spot | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const find = useServerFn(findCrossings);
   const tapGuard = useRef(makeTapGuard());
@@ -63,7 +65,7 @@ function FavoritesPage() {
   }, [crossing]);
 
   useEffect(() => {
-    if (!selected || selected.osm_node_id == null) return;
+    if (!selected || selected.osm_node_id == null || isPlaceKind(selected.crossing_type)) return;
     let cancelled = false;
     find({ data: { lat: selected.latitude, lng: selected.longitude, radius: 500 } })
       .then((result) => {
@@ -112,7 +114,7 @@ function FavoritesPage() {
 
   return (
     <AppShell>
-      <ScreenHeader title="Favoritos" subtitle="Suas encruzilhadas salvas" />
+      <ScreenHeader title="Favoritos" subtitle="Seus lugares salvos" />
       <div className="px-5 pt-4">
         {(authed === null || (authed && items === null)) && (
           <div className="py-16 grid place-items-center text-center">
@@ -126,7 +128,7 @@ function FavoritesPage() {
             <div className="inline-flex"><Logo size={48} /></div>
             <h2 className="font-display text-xl text-gold mt-3">Entre para salvar favoritos</h2>
             <p className="text-sm text-muted-foreground mt-1">
-              Crie uma conta gratuita para guardar suas encruzilhadas e ter acesso em qualquer dispositivo.
+              Crie uma conta gratuita para guardar seus lugares e ter acesso em qualquer dispositivo.
             </p>
             <Button onClick={() => navigate({ to: "/auth" })} className="mt-4 bg-gradient-gold text-gold-foreground hover:opacity-90">
               Entrar ou cadastrar
@@ -145,17 +147,21 @@ function FavoritesPage() {
         {authed && items && items.length > 0 && (
           <ul className="flex flex-col gap-2 pb-4">
             {items.map((f) => {
-              const t = (f.crossing_type as keyof typeof TYPE_SHORT) ?? "multipla";
+              const t = f.crossing_type as keyof typeof TYPE_SHORT;
+              const kind = isPlaceKind(f.crossing_type) ? f.crossing_type : null;
+              const typeLabel = kind ? PLACE_INFO[kind].label : TYPE_SHORT[t];
               const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${f.latitude},${f.longitude}&travelmode=walking`;
               return (
                 <li key={f.id} className="rounded-xl border border-border bg-card p-3">
-                  <button type="button" aria-label={`Ver detalhes de ${f.name ?? f.address ?? TYPE_SHORT[t]}`} onClick={() => { setCrossing(favoriteCrossing(f)); setSelected(f); }} className="flex w-full items-start gap-3 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <button type="button" aria-label={`Ver detalhes de ${f.name ?? f.address ?? typeLabel}`} onClick={() => { setCrossing(favoritePlace(f) ?? favoriteCrossing(f)); setSelected(f); }} className="flex w-full items-start gap-3 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    {kind ? <PlaceBadge kind={kind} /> : (
                     <div className="h-10 w-10 grid place-items-center rounded-full border border-gold/40 bg-gold/10 text-gold text-xs font-display">
                       {t === "cruz" ? "✚" : t === "t" ? "T" : "✦"}
                     </div>
+                    )}
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium line-clamp-2 break-words">{f.name ?? f.address ?? TYPE_SHORT[t as keyof typeof TYPE_SHORT]}</div>
-                      <div className="text-xs text-muted-foreground truncate">{TYPE_SHORT[t as keyof typeof TYPE_SHORT]}</div>
+                      <div className="text-sm font-medium line-clamp-2 break-words">{f.name ?? f.address ?? typeLabel}</div>
+                      <div className="text-xs text-muted-foreground truncate">{typeLabel}</div>
                       {f.address && f.address !== f.name && (
                         <div className="text-xs text-muted-foreground truncate mt-0.5">{f.address}</div>
                       )}
@@ -178,8 +184,8 @@ function FavoritesPage() {
           </ul>
         )}
       </div>
-      {selected && opened && <Suspense fallback={<div role="status" className="px-5 py-3 text-sm text-muted-foreground">Abrindo encruzilhada…</div>}>
-        <PlaceSheet crossing={opened} savedFavoriteId={selected.id} savedName={selected.name ?? selected.address ?? TYPE_SHORT[opened.type]} onClose={() => { setSelected(null); setCrossing(null); }} onFavoriteRestored={() => setRefreshTick((value) => value + 1)} onFavoriteChange={() => { setSelected(null); setCrossing(null); setRefreshTick((value) => value + 1); }} />
+      {selected && opened && <Suspense fallback={<div role="status" className="px-5 py-3 text-sm text-muted-foreground">Abrindo lugar…</div>}>
+        <PlaceSheet crossing={opened} savedFavoriteId={selected.id} savedName={selected.name ?? selected.address ?? (isPlace(opened) ? undefined : TYPE_SHORT[opened.type])} onClose={() => { setSelected(null); setCrossing(null); }} onFavoriteRestored={() => setRefreshTick((value) => value + 1)} onFavoriteChange={() => { setSelected(null); setCrossing(null); setRefreshTick((value) => value + 1); }} />
       </Suspense>}
     </AppShell>
   );

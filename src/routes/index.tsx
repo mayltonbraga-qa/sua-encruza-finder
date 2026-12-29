@@ -8,6 +8,9 @@ import openingLogo from "@/assets/logo-512.webp.asset.json";
 import { InAppBrowserBanner } from "@/components/InAppBrowserBanner";
 import { CrossingMap } from "@/components/CrossingMap"; // tiny (1 KB): loading it apart only added a round trip before the map
 import { CityChips } from "@/components/CityChips";
+import { PlacesSection } from "@/components/PlacesSection";
+import { usePlaces } from "@/hooks/use-places";
+import { isPlace, type PlaceKind, type PowerPlace, type Spot } from "@/lib/places";
 import { HowItWorks } from "@/components/HowItWorks";
 import { GEO_ATTEMPTS, describeGeoProblem, requestPosition, type GeoProblem } from "@/lib/geolocate";
 import { detectInAppBrowser } from "@/lib/inapp-browser";
@@ -17,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { findCrossings } from "@/lib/crossings.functions";
 import { fetchCrossingsLocal, peekCrossingsLocal, saveCrossingsLocal } from "@/lib/crossings-local-cache";
 import { FINAL_LIMIT, within } from "@/lib/crossings-cache";
-import { alreadyShown, getMapSession, narrowShown, samePlace, sameResults, setMapSession, type ShownResults } from "@/lib/map-session";
+import { alreadyShown, getMapSession, narrowShown, samePlace, sameResults, setMapSession, type MapMode, type ShownResults } from "@/lib/map-session";
 import { clearLoginReturn, peekLoginReturn, tabStorage, type LoginReturn } from "@/lib/login-return";
 import { formatDistance, formatFound, formatRadius, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
 import { geocode, reverseGeocode } from "@/lib/geocode.functions";
@@ -77,6 +80,13 @@ const DEFAULT_RADIUS = 1000;
 const ANSWER_LIMIT_MS = 13000;
 const SAVED_DATA = "Mostrando dados salvos desta região. Não foi possível atualizá-los agora.";
 const NO_CROSSINGS: Crossing[] = [];
+const NO_PLACES: PowerPlace[] = [];
+const MODES: { value: MapMode; label: string }[] = [
+  { value: "encruzilhadas", label: "Encruzilhadas" },
+  { value: "pontos", label: "Pontos de força" },
+];
+/** Map zoom that shows about the chosen distance on a phone. */
+const PLACE_ZOOM: Record<number, number> = { 5000: 12, 10000: 11, 20000: 10 };
 const RADIUS_OPTIONS = [
   { label: "500 m", value: 500 },
   { label: "1 km", value: 1000 },
@@ -124,7 +134,10 @@ function HomePage() {
   const [radius, setRadius] = useState<number>(before?.radius ?? DEFAULT_RADIUS);
   const [activeTypes, setActiveTypes] = useState<ReadonlySet<CrossingType>>(before?.types ?? new Set()); // empty = show every type
   const [onlyIsolated, setOnlyIsolated] = useState(before?.onlyIsolated ?? false);
-  const [selected, setSelected] = useState<Crossing | null>(null);
+  const [selected, setSelected] = useState<Spot | null>(null);
+  const [mode, setMode] = useState<MapMode>(before?.mode ?? "encruzilhadas");
+  const [placeKind, setPlaceKind] = useState<PlaceKind | null>(before?.placeKind ?? null); // null = every kind
+  const [placeRadius, setPlaceRadius] = useState(before?.placeRadius ?? 5000);
   const [query, setQuery] = useState(before?.query ?? "");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [geoConsent, setGeoConsent] = useState<"pending" | "granted" | "denied">("pending");
@@ -134,7 +147,9 @@ function HomePage() {
   useEffect(() => {
     resume.current = peekLoginReturn(tabStorage());
     clearLoginReturn(tabStorage());
-    if (resume.current) setSelected(resume.current.crossing);
+    if (!resume.current) return;
+    setSelected(resume.current.crossing);
+    if (isPlace(resume.current.crossing)) setMode("pontos");
   }, []);
   useEffect(() => {
     try {
@@ -390,7 +405,21 @@ function HomePage() {
   }, [search, show]);
 
   // Auto-search when the center is set. Changing the radius searches in changeRadius.
-  useEffect(() => { if (center) request(center, radius); }, [center, request]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showPlaces = mode === "pontos";
+  useEffect(() => { if (center && !showPlaces) request(center, radius); }, [center, request, showPlaces]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const places = usePlaces(center, placeRadius, showPlaces, before?.shownPlaces ?? null);
+  const nearPlaces = useMemo(
+    () => (places.shown?.places ?? NO_PLACES).filter((p) => (p.distanceMeters ?? 0) <= placeRadius),
+    [places.shown, placeRadius],
+  );
+  const visiblePlaces = useMemo(() => (placeKind ? nearPlaces.filter((p) => p.kind === placeKind) : nearPlaces), [nearPlaces, placeKind]);
+
+  const changeMode = (m: MapMode) => {
+    if (m === mode) return;
+    setSelected(null);
+    setMode(m);
+  };
 
   const changeRadius = (r: number) => {
     if (r === radius) return;
@@ -413,8 +442,8 @@ function HomePage() {
 
   // Remembered while the app is open, for the return from Favoritos and Perfil.
   useEffect(() => {
-    setMapSession({ center, query, radius, types: activeTypes, onlyIsolated, shown });
-  }, [center, query, radius, activeTypes, onlyIsolated, shown]);
+    setMapSession({ center, query, radius, types: activeTypes, onlyIsolated, shown, mode, placeKind, placeRadius, shownPlaces: places.shown });
+  }, [center, query, radius, activeTypes, onlyIsolated, shown, mode, placeKind, placeRadius, places.shown]);
 
   // Moves the map to a chosen place; the crossings search follows the new center.
   const goTo = (place: { lat: number; lng: number }, label: string, municipality: ReturnType<typeof parseSearchCity>) => {
@@ -522,7 +551,10 @@ function HomePage() {
           <CrossingMap
             center={center}
             idleView={lastView ?? undefined}
-            crossings={visible}
+            crossings={showPlaces ? NO_CROSSINGS : visible}
+            places={showPlaces ? visiblePlaces : NO_PLACES}
+            onSelectPlace={setSelected}
+            zoom={showPlaces ? PLACE_ZOOM[placeRadius] : 16}
             selectedId={selected?.id ?? null}
             onSelect={setSelected}
           />
@@ -614,9 +646,9 @@ function HomePage() {
           </Button>
         </div>}
 
-        {loading && (
+        {(loading || (showPlaces && places.loading)) && (
           <div className="absolute top-20 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-2 rounded-full bg-card/95 border border-border px-3 py-1.5 text-xs">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-gold" /> Buscando encruzilhadas…
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-gold" /> {showPlaces ? "Buscando pontos de força…" : "Buscando encruzilhadas…"}
           </div>
         )}
       </div>
@@ -625,6 +657,26 @@ function HomePage() {
       <section className={`px-4 pt-4 ${splashOut ? "" : "invisible"}`}>
         {!center ? (
           <HowItWorks />
+        ) : (
+          <>
+        <div role="group" aria-label="O que procurar" className="mb-3 flex rounded-xl bg-secondary/60 p-1">
+          {MODES.map((m) => (
+            <Button
+              key={m.value} type="button" variant="ghost" aria-pressed={mode === m.value} onClick={() => changeMode(m.value)}
+              className={`h-10 flex-1 rounded-lg text-sm ${mode === m.value ? "bg-primary font-semibold text-primary-foreground hover:bg-primary hover:text-primary-foreground" : "text-muted-foreground"}`}
+            >
+              {m.label}
+            </Button>
+          ))}
+        </div>
+        {showPlaces ? (
+          <PlacesSection
+            all={nearPlaces} visible={visiblePlaces}
+            kind={placeKind} onKind={setPlaceKind}
+            radius={placeRadius} onRadius={setPlaceRadius}
+            loading={places.loading} problem={places.problem} onRetry={places.retry}
+            onSelect={setSelected}
+          />
         ) : (
           <>
         <div className="flex items-baseline justify-between">
@@ -771,6 +823,8 @@ function HomePage() {
           <Button variant="outline" onClick={() => setPageSize((n) => n + 50)} className="w-full mt-3">
             Mostrar mais ({visible.length - pageSize} restantes)
           </Button>
+        )}
+          </>
         )}
                 </>
         )}

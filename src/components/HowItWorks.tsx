@@ -2,7 +2,8 @@
 const STEPS = [
   "Diga onde você está: use a localização do aparelho ou digite uma cidade ou bairro.",
   "Veja no mapa e na lista as encruzilhadas por perto: em cruz, em T e cruzamentos com várias saídas.",
-  "Toque em uma para ver o Street View, o movimento estimado e abrir a rota a pé.",
+  "Em Pontos de força, veja cachoeiras, praias, matas, rios, cemitérios e outros lugares por perto.",
+  "Toque em uma encruzilhada para ver o Street View, o movimento estimado e abrir a rota a pé.",
 ];
 
 export function HowItWorks() {
