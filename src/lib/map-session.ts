@@ -22,7 +22,6 @@ export interface ShownPlaces {
   places: PowerPlace[];
   point: Center;
   radius: number;
-  at: number;
 }
 
 export interface MapSession {
