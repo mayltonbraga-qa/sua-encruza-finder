@@ -1,6 +1,7 @@
 import { haversine, type Crossing, type CrossingType } from "./crossings";
 import { coversRadius } from "./crossings-cache";
 import type { Center } from "./last-center";
+import type { PlaceKind, PowerPlace } from "./places";
 
 // What the "Mapa" tab was showing, kept in memory while the app is open, so visiting Favoritos or
 // Perfil and coming back does not search again nor lose the filters. Written only by effects in the
@@ -14,7 +15,21 @@ export interface ShownResults {
   at: number;
 }
 
+export type MapMode = "encruzilhadas" | "pontos";
+
+/** Power places on screen and the search that produced them. */
+export interface ShownPlaces {
+  places: PowerPlace[];
+  point: Center;
+  radius: number;
+  at: number;
+}
+
 export interface MapSession {
+  mode: MapMode;
+  placeKind: PlaceKind | null;
+  placeRadius: number;
+  shownPlaces: ShownPlaces | null;
   center: Center | null;
   query: string;
   radius: number;

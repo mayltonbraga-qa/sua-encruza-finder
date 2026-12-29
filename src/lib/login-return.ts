@@ -1,4 +1,4 @@
-import type { Crossing } from "./crossings";
+import type { Spot } from "./places";
 import type { Center } from "./last-center";
 
 // What a visitor was doing when they left to sign in, so they come back to the same place. Kept in
@@ -11,7 +11,7 @@ const MAX_AGE_MS = 60 * 60 * 1000;
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export interface LoginReturn {
-  crossing: Crossing;
+  crossing: Spot;
   center: Center | null;
 }
 export interface RatingDraft {
