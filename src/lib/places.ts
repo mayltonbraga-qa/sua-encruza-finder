@@ -29,7 +29,7 @@ interface KindInfo {
   color: string;
   colorDark: string;
   /** Most common link in Umbanda. It changes between traditions, and the screen says so. */
-  orixa?: string;
+  orixa: string;
   /** Care with nature. Empty for cemeteries, which have their own text: see cemeteryCare(). */
   care: string[];
 }
@@ -42,7 +42,7 @@ export const ACCESS_NOTE = "Confira o acesso antes de ir: pode ser área particu
 export const PLACE_INFO: Record<PlaceKind, KindInfo> = {
   cachoeira: { label: "Cachoeira", plural: "Cachoeiras próximas", none: "Nenhuma cachoeira registrada", color: "#2563EB", colorDark: "#7DA8FF", orixa: "Oxum", care: [TAKE_BACK, OUT_OF_WATER] },
   praia: { label: "Praia", plural: "Praias próximas", none: "Nenhuma praia registrada", color: "#0E7490", colorDark: "#4CC3DC", orixa: "Iemanjá", care: [TAKE_BACK, "Traga de volta frascos, espelhos e garrafas."] },
-  mina: { label: "Mina de água", plural: "Minas de água próximas", none: "Nenhuma mina de água registrada", color: "#0284A8", colorDark: "#55C7E8", care: [TAKE_BACK, OUT_OF_WATER, "A água pode não ser própria para beber."] },
+  mina: { label: "Mina de água", plural: "Minas de água próximas", none: "Nenhuma mina de água registrada", color: "#0284A8", colorDark: "#55C7E8", orixa: "Oxum", care: [TAKE_BACK, OUT_OF_WATER, "A água pode não ser própria para beber."] },
   mata: { label: "Mata", plural: "Matas próximas", none: "Nenhuma mata com nome registrada", color: "#15803D", colorDark: "#5CCB84", orixa: "Oxóssi", care: [TAKE_BACK, NO_CANDLES] },
   lago: { label: "Lago e lagoa", plural: "Lagos e lagoas próximos", none: "Nenhum lago com nome registrado", color: "#4F46A5", colorDark: "#A8A1F5", orixa: "Nanã", care: [TAKE_BACK, OUT_OF_WATER] },
   rio: { label: "Rio", plural: "Rios próximos", none: "Nenhum rio com nome registrado", color: "#1E40AF", colorDark: "#8FAEFF", orixa: "Oxum", care: [TAKE_BACK, OUT_OF_WATER] },

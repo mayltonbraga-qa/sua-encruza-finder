@@ -219,7 +219,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
           </div>
         )}
 
-        {info?.orixa && (
+        {info && (
           <div className="px-5 mt-4 flex items-center justify-between gap-4">
             <div>
               <div className="text-sm font-medium">Ligação mais comum</div>

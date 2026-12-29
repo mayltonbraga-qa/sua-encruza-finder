@@ -74,6 +74,7 @@ check("node, way and relation with the same number stay apart", new Set([placeId
 check("ids stay exact integers", Number.isSafeInteger(placeId("relation", 99_999_999_999)), true);
 
 // --- texts and icons
+check("a spring is linked to Oxum", PLACE_INFO.mina.orixa, "Oxum");
 check("every kind has an icon and texts", PLACE_KINDS.every((k) => PLACE_ICONS[k].startsWith("<") && PLACE_INFO[k].care.length > 0 === (k !== "cemiterio")), true);
 check("opening hours in Portuguese, or nothing when not simple", ["Mo-Su 07:00-17:00", "Mo-Fr 08:00-18:00; Sa,Su 08:00-12:00", "24/7", "sunrise-sunset", "Mo-Fr 08:00-12:00,14:00-18:00", undefined].map(formatHours),
   ["seg a dom, 07:00 às 17:00", "seg a sex, 08:00 às 18:00; sáb, dom, 08:00 às 12:00", "todos os dias, 24 horas", null, null, null]);
