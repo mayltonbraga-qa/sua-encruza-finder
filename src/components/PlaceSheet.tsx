@@ -18,6 +18,7 @@ import { toastRemoved } from "@/lib/undo-toast";
 import { restoreFavorite } from "@/lib/favorite-restore";
 import { saveLoginReturn, tabStorage } from "@/lib/login-return";
 import { getMapSession } from "@/lib/map-session";
+import { onSheetEntry, useBackClose } from "@/hooks/use-back-close";
 
 const TRAFFIC_CLASS: Record<Traffic, string> = {
   baixa: "text-success-fg",
@@ -47,6 +48,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
   const [favId, setFavId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
+  useBackClose(onClose);
   const openId = useRef<number | null>(null);
   useEffect(() => {
     openId.current = crossing?.id ?? null;
@@ -107,7 +109,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
   function goToLogin() {
     if (!crossing) return;
     saveLoginReturn(tabStorage(), { crossing, center: getMapSession()?.center ?? null });
-    void navigate({ to: "/auth" });
+    void navigate({ to: "/auth", replace: onSheetEntry() });
   }
 
   async function toggleFavorite() {

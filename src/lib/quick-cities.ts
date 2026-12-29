@@ -17,3 +17,20 @@ export const QUICK_CITIES: readonly QuickCity[] = [
   { city: "Curitiba", state: "PR", lat: -25.4284, lng: -49.2733 },
   { city: "Porto Alegre", state: "RS", lat: -30.0346, lng: -51.2177 },
 ];
+
+const plain = (text: string) =>
+  text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * The city of a button, when the text says only that city ("são paulo", "Sao Paulo - SP", "São Paulo, SP, Brasil").
+ * Typed or touched, a city must be the same point: Google puts its center elsewhere (850 m away in
+ * São Paulo) and every distance would change. `withState` refuses "São Paulo, Brasil", which can be the state.
+ */
+export function matchQuickCity(text: string | null | undefined, withState = false): QuickCity | null {
+  if (!text) return null;
+  const said = plain(text).replace(/ (brasil|brazil)$/, "");
+  return QUICK_CITIES.find(({ city, state }) => {
+    const name = plain(city);
+    return said === `${name} ${state.toLowerCase()}` || (!withState && said === name);
+  }) ?? null;
+}

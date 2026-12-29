@@ -19,3 +19,11 @@ export function pinUrl(kind: PlaceKind, color: string): string {
     + `<g transform='translate(7 8) scale(.8333)' fill='none' stroke='#fff' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'>${PLACE_ICONS[kind]}</g></svg>`;
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
+
+/** Circle for several places together: their color when they are all of one kind, neutral when mixed. */
+export function groupUrl(count: number, color = "#44403C"): string {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'>`
+    + `<circle cx='20' cy='20' r='18.500' fill='${color}' fill-opacity='.3'/><circle cx='20' cy='20' r='15' fill='${color}' stroke='#fff' stroke-width='2'/>`
+    + `<text x='20' y='24.700' text-anchor='middle' font-family='Inter,system-ui,sans-serif' font-size='13' font-weight='600' fill='#fff'>${count}</text></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}

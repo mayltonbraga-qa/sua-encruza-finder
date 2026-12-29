@@ -1,7 +1,7 @@
 import { haversine, type Crossing, type CrossingType } from "./crossings";
 import { coversRadius } from "./crossings-cache";
 import type { Center } from "./last-center";
-import type { PlaceKind, PowerPlace } from "./places";
+import { isPlaceKind, PLACE_RADII, type PlaceKind, type PowerPlace } from "./places";
 
 // What the "Mapa" tab was showing, kept in memory while the app is open, so visiting Favoritos or
 // Perfil and coming back does not search again nor lose the filters. Written only by effects in the
@@ -35,6 +35,30 @@ export interface MapSession {
   types: ReadonlySet<CrossingType>;
   onlyIsolated: boolean;
   shown: ShownResults | null;
+}
+
+/** The choices that survive reloading the page. Kept in this tab only. */
+export type SavedView = Pick<MapSession, "mode" | "placeKind" | "placeRadius">;
+const VIEW_KEY = "se.mapView";
+
+export function saveView(storage: Pick<Storage, "setItem">, { mode, placeKind, placeRadius }: SavedView): void {
+  try {
+    storage.setItem(VIEW_KEY, JSON.stringify({ mode, placeKind, placeRadius }));
+  } catch { /* storage blocked: a reload starts over */ }
+}
+
+export function loadView(storage: Pick<Storage, "getItem">): SavedView | null {
+  try {
+    const v = JSON.parse(storage.getItem(VIEW_KEY) ?? "null") as Partial<SavedView> | null;
+    if (v?.mode !== "pontos" && v?.mode !== "encruzilhadas") return null;
+    return {
+      mode: v.mode,
+      placeKind: typeof v.placeKind === "string" && isPlaceKind(v.placeKind) ? v.placeKind : null,
+      placeRadius: PLACE_RADII.find((r) => r === v.placeRadius) ?? PLACE_RADII[0],
+    };
+  } catch {
+    return null; // blocked or damaged storage
+  }
 }
 
 let session: MapSession | null = null;
