@@ -278,6 +278,36 @@ async def origin(browser):
     await context.close()
 
 
+async def slow_map(browser):
+    """Google Maps arrives after the mode and the distance were chosen."""
+    context = await browser.new_context(viewport={'width': 390, 'height': 844})
+    await context.add_init_script("localStorage.setItem('se.geoConsent','denied')")
+    b = Backend()
+    arrived = asyncio.Event()
+
+    async def late(route):
+        await arrived.wait()
+        await route.fulfill(status=200, content_type='text/javascript', body=FAKE_MAPS)
+    await context.route('https://maps.googleapis.com/**', late)
+    await context.route('**/_serverFn/**', b.rpc)
+    await context.route('**/places/*.json', b.file)
+    await context.route(DB + '/**', lambda r: r.fulfill(status=200, content_type='application/json', body='[]'))
+    page = await context.new_page()
+    await page.goto(f'{APP}/?lat=-22.966&lng=-43.223', wait_until='domcontentloaded')
+    await expect(page.get_by_text('1 ponto', exact=True)).to_be_visible()
+    await expect(page.get_by_role('status', name='Preparando o mapa', exact=True)).to_have_count(0)
+    await page.get_by_role('button', name='Pontos de força', exact=True).click()
+    await expect(page.get_by_text('7 lugares', exact=True)).to_be_visible()
+    arrived.set()
+    await page.wait_for_function('window.pins?.().length > 1')
+    await page.wait_for_timeout(300)
+    titles = await page.evaluate('window.pins().filter(m => m.o.zIndex !== 999).map(m => m.o.title)')
+    assert titles == ['5 lugares, toque para aproximar', '2 lugares, toque para aproximar'], titles
+    assert await page.evaluate('window.pins().find(m => m.o.zIndex === 999).o.clickable') is False, 'the starting point takes the tap meant for a circle'
+    print('PASS circles also appear when the map arrives late')
+    await context.close()
+
+
 async def failure(browser):
     b = Backend()
     b.fail = True
@@ -305,7 +335,7 @@ async def dark(browser):
 async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch()
-        await asyncio.gather(journey(browser), back_button(browser), origin(browser), failure(browser), dark(browser))
+        await asyncio.gather(journey(browser), back_button(browser), origin(browser), slow_map(browser), failure(browser), dark(browser))
         await browser.close()
     print('ALL PASSED')
 

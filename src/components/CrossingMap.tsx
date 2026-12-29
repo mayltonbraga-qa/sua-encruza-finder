@@ -104,6 +104,7 @@ export const CrossingMap = memo(function CrossingMap({ center, idleView, crossin
           tiltInteractionEnabled: false,
         });
         setMapReady(true);
+        setMapZoom(zoomRef.current); // the distance may have changed while the map was loading
         mapRef.current.addListener("zoom_changed", () => {
           const z = mapRef.current.getZoom();
           if (typeof z === "number") setMapZoom(Math.round(z));
@@ -142,7 +143,7 @@ export const CrossingMap = memo(function CrossingMap({ center, idleView, crossin
       const icon = originLook(g, isGps);
       const title = isGps ? "Sua localização" : "Ponto de partida das distâncias";
       if (!userMarkerRef.current) {
-        userMarkerRef.current = new g.maps.Marker({ position: { lat: center.lat, lng: center.lng }, map: mapRef.current, icon, title, zIndex: 999 });
+        userMarkerRef.current = new g.maps.Marker({ position: { lat: center.lat, lng: center.lng }, map: mapRef.current, icon, title, zIndex: 999, clickable: false });
       } else {
         userMarkerRef.current.setPosition({ lat: center.lat, lng: center.lng });
         userMarkerRef.current.setIcon(icon);
@@ -214,7 +215,8 @@ export const CrossingMap = memo(function CrossingMap({ center, idleView, crossin
         icon: {
           url: single ? pinUrl(first.kind, PLACE_INFO[first.kind].color) : groupUrl(group.places.length, sameKind ? PLACE_INFO[first.kind].color : undefined),
           scaledSize: new g.maps.Size(width, height),
-          anchor: new g.maps.Point(width / 2, single ? height - 1 : height / 2),
+          // above its point, like the pins: the starting point must not cover the number
+          anchor: new g.maps.Point(width / 2, single ? height - 1 : height + 10),
         },
         zIndex: selected ? 900 : 500 - Math.min(i, 400), // the nearest one stays on top
         title: single ? placeName(first) : `${group.places.length} lugares, toque para aproximar`,

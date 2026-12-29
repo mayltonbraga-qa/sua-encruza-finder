@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.11.4** (2026-12-29). Versão em produção.
+**Versão atual: v1.11.5** (2026-12-29). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.11.4)
+## Totais desde o começo (v0.1.0 → v1.11.5)
 
-- **119 alterações**: 66 defeitos corrigidos, 20 funcionalidades novas, 33 melhorias.
+- **121 alterações**: 68 defeitos corrigidos, 20 funcionalidades novas, 33 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -37,7 +37,13 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.11.2 | 2026-12-29 | 1 | 0 | 0 | 1 |
 | 1.11.3 | 2026-12-29 | 1 | 0 | 0 | 1 |
 | 1.11.4 | 2026-12-29 | 6 | 0 | 1 | 7 |
-| **Total** | | **66** | **20** | **33** | **119** |
+| 1.11.5 | 2026-12-29 | 2 | 0 | 0 | 2 |
+| **Total** | | **68** | **20** | **33** | **121** |
+
+## v1.11.5 — 2026-12-29 — Círculos do mapa
+
+- [Defeito] Quando o mapa demorava a carregar, os círculos não apareciam e os ícones voltavam a ficar uns sobre os outros
+- [Defeito] A marca do ponto de partida cobria o número do círculo mais próximo e impedia o toque nele
 
 ## v1.11.4 — 2026-12-29 — Correções do QA dos pontos de força
 
