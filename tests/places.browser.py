@@ -87,14 +87,14 @@ async def journey(browser):
     await button('Pontos de força').click()
     await expect(page.get_by_text('7 lugares', exact=True)).to_be_visible()
     # no crossing left: the user marker, one circle for the 5 nearest places and another for the last 2
-    titles = await page.evaluate("window.pins().map(m => m.o.title).filter(Boolean)")
+    titles = await page.evaluate("window.pins().filter(m => m.o.zIndex !== 999).map(m => m.o.title)")
     assert titles == ['5 lugares, toque para aproximar', '2 lugares, toque para aproximar'], titles
     icons = await page.evaluate("window.pins().map(m => m.o.icon.url).filter(Boolean)")
     assert len(icons) == 2 and all('<svg' in unquote(i) for i in icons) and '>5</text>' in unquote(icons[0])
     assert (await page.evaluate('window.zooms')).pop() == 12
     print('PASS places on the list and on the map, zoomed out')
     await page.evaluate("window.pins().find(m => m.o.title?.startsWith('5 lugares')).click()")
-    await page.wait_for_function("window.pins().filter(m => m.o.title).length > 3")
+    await page.wait_for_function("window.pins().filter(m => m.o.title && m.o.zIndex !== 999).length > 3")
     assert await page.evaluate('window.map.z') > 12
     print('PASS touching a circle comes closer and shows its places')
     text = await page.locator('section', has=button('Pontos de força')).inner_text()
@@ -233,6 +233,51 @@ async def back_button(browser):
     await page.context.close()
 
 
+async def origin(browser):
+    """Without GPS: a city is one single point, and the screen says distances start there."""
+    page = await new_page(browser, Backend())
+    seen = []
+    for how in ('button', 'typed', 'other spelling', 'reload', 'reload', 'reload'):
+        if how == 'reload':
+            await page.reload()
+        else:
+            await page.evaluate("localStorage.removeItem('se.lastCenter')")
+            await page.goto(APP, wait_until='domcontentloaded')
+            await expect(page.get_by_text('Onde você está?')).to_be_visible()
+            await expect(page.get_by_role('status', name='Preparando o mapa', exact=True)).to_have_count(0)
+            if how == 'button':
+                await page.get_by_role('button', name='São Paulo', exact=True).click()
+            else:
+                box = page.get_by_role('textbox', name='Buscar endereço ou bairro')
+                await box.fill('São Paulo' if how == 'typed' else 'sao paulo - sp')
+                await box.press('Enter')
+        await expect(page.get_by_text('Distâncias a partir de São Paulo, SP (busca)')).to_be_visible()
+        await page.wait_for_function('window.pins?.().some(m => m.o.zIndex === 999)')
+        start = await page.evaluate('window.pins().filter(m => m.o.zIndex === 999).map(m => [m.o.position, m.o.icon.fillColor, m.o.title])[0]')
+        seen.append(json.dumps(start))
+        if how == 'typed':
+            await page.wait_for_timeout(600)
+            await page.screenshot(path=OUT / 'origem.png')
+    assert len(set(seen)) == 1, seen
+    assert '#2563EB' not in seen[0] and '-23.5505' in seen[0], seen[0]
+    print('PASS a city starts at the same point however it is chosen, and after 3 reloads, without a blue dot')
+    await page.context.close()
+
+    # with GPS: blue dot
+    context = await browser.new_context(viewport={'width': 390, 'height': 844}, geolocation={'latitude': -22.966, 'longitude': -43.223}, permissions=['geolocation'])
+    await context.add_init_script("localStorage.setItem('se.geoConsent','granted')")
+    b = Backend()
+    await context.route('https://maps.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/javascript', body=FAKE_MAPS))
+    await context.route('**/_serverFn/**', b.rpc)
+    await context.route(DB + '/**', lambda r: r.fulfill(status=200, content_type='application/json', body='[]'))
+    page = await context.new_page()
+    await page.goto(APP, wait_until='domcontentloaded')
+    await expect(page.get_by_text('Distâncias a partir da sua localização')).to_be_visible()
+    await page.wait_for_function("window.pins?.().some(m => m.o.icon.fillColor === '#2563EB' && m.o.title === 'Sua localização')")
+    print('PASS the blue dot is only for the GPS position')
+    await context.close()
+
+
 async def failure(browser):
     b = Backend()
     b.fail = True
@@ -260,7 +305,7 @@ async def dark(browser):
 async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch()
-        await asyncio.gather(journey(browser), back_button(browser), failure(browser), dark(browser))
+        await asyncio.gather(journey(browser), back_button(browser), origin(browser), failure(browser), dark(browser))
         await browser.close()
     print('ALL PASSED')
 

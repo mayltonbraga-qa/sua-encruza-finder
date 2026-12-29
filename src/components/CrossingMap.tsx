@@ -1,12 +1,13 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { getMapStyle, loadGoogleMaps, prefersDark } from "@/lib/google-maps";
+import type { Center } from "@/lib/last-center";
 import type { Crossing } from "@/lib/crossings";
 import { groupUrl, pinUrl } from "@/lib/place-icons";
 import { groupPlaces, openGroup } from "@/lib/place-clusters";
 import { PLACE_INFO, placeName, type PowerPlace } from "@/lib/places";
 
 interface Props {
-  center: { lat: number; lng: number } | null;
+  center: Center | null;
   /** Shown (still) while `center` is null, so the screen is never an empty box. */
   idleView?: { lat: number; lng: number; zoom: number };
   crossings: Crossing[];
@@ -41,6 +42,19 @@ function markerLook(g: any, type: Crossing["type"], isSel: boolean) {
   };
 }
 
+/** The blue dot means "you are here", so it is only for the GPS. Any other starting point is a ring. */
+function originLook(g: any, isGps: boolean) {
+  const dark = prefersDark();
+  return {
+    path: g.maps.SymbolPath.CIRCLE,
+    scale: 7,
+    fillColor: isGps ? "#2563EB" : dark ? "#161615" : "#FFFFFF",
+    fillOpacity: 1,
+    strokeColor: isGps ? "#FFFFFF" : dark ? "#ECE7E2" : "#44403C",
+    strokeWeight: isGps ? 3 : 4,
+  };
+}
+
 const NO_PLACES: PowerPlace[] = [];
 
 // memo: typing in the search box re-renders the page, and must not touch the map or its markers.
@@ -61,13 +75,14 @@ export const CrossingMap = memo(function CrossingMap({ center, idleView, crossin
 
   useEffect(() => {
     let cancelled = false;
-    const view = center ?? idleView ?? null;
+    const at = center && { lat: center.lat, lng: center.lng };
+    const view = at ?? idleView ?? null;
     if (!ref.current || !view) return;
     loadGoogleMaps().then((g) => {
       if (cancelled || !ref.current) return;
       if (!mapRef.current) {
         mapRef.current = new g.maps.Map(ref.current, {
-          center: view,
+          center: { lat: view.lat, lng: view.lng },
           // idle (no position yet): a still map of Brazil, nothing to pan or zoom
           zoom: center ? zoomRef.current : (idleView?.zoom ?? 4),
           disableDefaultUI: true,
@@ -110,35 +125,28 @@ export const CrossingMap = memo(function CrossingMap({ center, idleView, crossin
             onCenterChange({ lat: c.lat(), lng: c.lng() });
           });
         }
-      } else if (center) {
+      } else if (at) {
         // A new place (GPS, searched address, history): jump there with a clean camera.
         const m = mapRef.current;
         m.setOptions({ gestureHandling: "greedy", zoomControl: true });
-        m.setCenter(center);
+        m.setCenter(at);
         m.setZoom(zoomRef.current);
         if (m.getHeading?.()) m.setHeading(0);
         if (m.getTilt?.()) m.setTilt(0);
         g.maps.event.trigger(m, "resize");
-        m.setCenter(center);
+        m.setCenter(at);
       }
       // user marker (only once there is a position)
       if (!center) return;
+      const isGps = center.origin?.from === "gps";
+      const icon = originLook(g, isGps);
+      const title = isGps ? "Sua localização" : "Ponto de partida das distâncias";
       if (!userMarkerRef.current) {
-        userMarkerRef.current = new g.maps.Marker({
-          position: center,
-          map: mapRef.current,
-          icon: {
-            path: g.maps.SymbolPath.CIRCLE,
-            scale: 7,
-            fillColor: "#2563EB",
-            fillOpacity: 1,
-            strokeColor: "#FFFFFF",
-            strokeWeight: 3,
-          },
-          zIndex: 999,
-        });
+        userMarkerRef.current = new g.maps.Marker({ position: { lat: center.lat, lng: center.lng }, map: mapRef.current, icon, title, zIndex: 999 });
       } else {
-        userMarkerRef.current.setPosition(center);
+        userMarkerRef.current.setPosition({ lat: center.lat, lng: center.lng });
+        userMarkerRef.current.setIcon(icon);
+        userMarkerRef.current.setTitle?.(title);
       }
     }).catch((e) => console.error(e));
     return () => { cancelled = true; };
@@ -181,7 +189,7 @@ export const CrossingMap = memo(function CrossingMap({ center, idleView, crossin
     if (zoomRef.current === zoom) return;
     zoomRef.current = zoom;
     if (!mapRef.current || !center) return;
-    mapRef.current.setCenter(center);
+    mapRef.current.setCenter({ lat: center.lat, lng: center.lng });
     mapRef.current.setZoom(zoom);
   }, [zoom, center]);
 

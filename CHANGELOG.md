@@ -6,7 +6,7 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 
 ## Totais desde o começo (v0.1.0 → v1.11.4)
 
-- **116 alterações**: 64 defeitos corrigidos, 20 funcionalidades novas, 32 melhorias.
+- **119 alterações**: 66 defeitos corrigidos, 20 funcionalidades novas, 33 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -36,8 +36,8 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.11.0 | 2026-12-29 | 0 | 2 | 1 | 3 |
 | 1.11.2 | 2026-12-29 | 1 | 0 | 0 | 1 |
 | 1.11.3 | 2026-12-29 | 1 | 0 | 0 | 1 |
-| 1.11.4 | 2026-12-29 | 4 | 0 | 0 | 4 |
-| **Total** | | **64** | **20** | **32** | **116** |
+| 1.11.4 | 2026-12-29 | 6 | 0 | 1 | 7 |
+| **Total** | | **66** | **20** | **33** | **119** |
 
 ## v1.11.4 — 2026-12-29 — Correções do QA dos pontos de força
 
@@ -45,6 +45,9 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 - [Defeito] Em 10 e 20 km os ícones do mapa ficavam uns sobre os outros; agora os próximos viram um círculo com a quantidade, e tocar nele aproxima o mapa
 - [Defeito] Piscinas, fontes, clubes, áreas verdes de condomínio e partes de cemitério apareciam como pontos de força, e algumas lagoas apareciam como rio
 - [Defeito] Recarregar a página voltava para Encruzilhadas; agora o modo, o tipo de lugar e a distância escolhidos continuam
+- [Defeito] Tocar em "São Paulo" e digitar "São Paulo" partiam de pontos diferentes, e as distâncias mudavam; agora cada cidade dos botões tem um ponto só, também ao reabrir pelo histórico
+- [Defeito] Sem GPS, o ponto azul parecia a posição da pessoa; agora ele só aparece com o GPS, e o lugar buscado tem uma marca própria
+- [Melhoria] A tela diz de onde saem as distâncias: sua localização ou o lugar buscado
 
 ## v1.11.3 — 2026-12-29 — Busca repetida ao abrir pelo histórico
 

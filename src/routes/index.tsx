@@ -25,10 +25,10 @@ import { clearLoginReturn, peekLoginReturn, tabStorage, type LoginReturn } from 
 import { formatDistance, formatFound, formatRadius, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
 import { geocode, reverseGeocode } from "@/lib/geocode.functions";
 import type { parseSearchCity } from "@/lib/geocode-utils";
-import type { QuickCity } from "@/lib/quick-cities";
+import { matchQuickCity, type QuickCity } from "@/lib/quick-cities";
 import { supabase } from "@/integrations/supabase/client";
 import { recordSearch } from "@/lib/history";
-import { loadCenter, saveCenter, type Center } from "@/lib/last-center";
+import { describeOrigin, loadCenter, saveCenter, type Center } from "@/lib/last-center";
 import { SPLASH_MAX_MS, SPLASH_MIN_MS, splashDone, splashWait } from "@/lib/splash";
 import { loadGoogleMaps } from "@/lib/google-maps";
 import { mapPreloadScript } from "@/lib/map-preload";
@@ -228,8 +228,9 @@ function HomePage() {
         cancelLocate.current = null;
         setLocating(false);
         setGeoProblem(null);
-        setCenter({ lat: p.coords.latitude, lng: p.coords.longitude });
-        saveCenter(window.localStorage, { lat: p.coords.latitude, lng: p.coords.longitude });
+        const here: Center = { lat: p.coords.latitude, lng: p.coords.longitude, origin: { from: "gps" } };
+        setCenter(here);
+        saveCenter(window.localStorage, here);
         window.localStorage.setItem("se.geoConsent", "granted");
         setGeoConsent("granted");
         toast.success("Localização obtida", {
@@ -291,7 +292,12 @@ function HomePage() {
   const fromUrl = urlSearch.lat != null && urlSearch.lng != null;
   useEffect(() => {
     if (urlSearch.lat != null && urlSearch.lng != null) {
-      const place = { lat: urlSearch.lat, lng: urlSearch.lng };
+      const city = matchQuickCity(urlSearch.q); // saved in the history before the city had one point only
+      const place: Center = {
+        lat: city?.lat ?? urlSearch.lat,
+        lng: city?.lng ?? urlSearch.lng,
+        ...(urlSearch.q && { origin: { from: "busca", label: urlSearch.q } }),
+      };
       // This effect runs again when the consent is read: a new object would repeat the search.
       setCenter((c) => (c?.lat === place.lat && c.lng === place.lng ? c : place));
       if (urlSearch.q) setQuery(urlSearch.q);
@@ -459,16 +465,21 @@ function HomePage() {
 
   // Moves the map to a chosen place; the crossings search follows the new center.
   const goTo = (place: { lat: number; lng: number }, label: string, municipality: ReturnType<typeof parseSearchCity>) => {
-    const point = { lat: place.lat, lng: place.lng };
+    const point: Center = { lat: place.lat, lng: place.lng, origin: { from: "busca", label } };
     searchCity.current = municipality ? { ...point, municipality } : null;
     setCenter(point);
     saveCenter(window.localStorage, point);
-    void recordSearch(supabase, { query: label, ...point });
+    void recordSearch(supabase, { query: label, lat: place.lat, lng: place.lng });
   };
 
   const onSearchAddress = async () => {
     const text = query.trim();
     if (!text) return;
+    const typed = matchQuickCity(text);
+    if (typed) {
+      goToCity(typed);
+      return;
+    }
     warmMap();
     const mine = latestAddress.current.next();
     const isLatest = () => latestAddress.current.isCurrent(mine);
@@ -478,7 +489,11 @@ function HomePage() {
       if (!isLatest()) return; // another place was chosen meanwhile
       if (r.status === "unavailable") toast.error("Busca indisponível, tente de novo");
       else if (r.lat == null || r.lng == null) toast.error("Endereço não encontrado");
-      else goTo({ lat: r.lat, lng: r.lng }, r.formatted ?? text, r.municipality);
+      else {
+        const city = matchQuickCity(r.formatted, true);
+        if (city) goToCity(city);
+        else goTo({ lat: r.lat, lng: r.lng }, r.formatted ?? text, r.municipality);
+      }
     } catch (e) {
       // Our own server did not answer (offline, for example).
       console.warn("[geocode] servidor não respondeu", e);
@@ -681,6 +696,10 @@ function HomePage() {
             </Button>
           ))}
         </div>
+        <p className="mb-3 flex items-start gap-1.5 text-xs text-muted-foreground">
+          <MapPin aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{describeOrigin(center.origin)}</span>
+        </p>
         {showPlaces ? (
           <PlacesSection
             all={nearPlaces} visible={visiblePlaces}

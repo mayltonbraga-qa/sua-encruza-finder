@@ -160,7 +160,7 @@ def main():
         name = ((row["names"] or {}).get("primary") or "").strip()
         tags = dict(row["source_tags"] or [])
         kind = kind_of(tags, name)
-        if plain(name) in NO_NAME:
+        if plain(name) in NO_NAME or "sem nome" in plain(name):
             name = ""  # the app names it by kind and distance
             if kind in ("praia", "mata", "lago", "rio"):
                 continue  # shown only with a real name
