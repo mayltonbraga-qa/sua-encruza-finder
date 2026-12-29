@@ -6,6 +6,8 @@ import { PLACE_ICONS, pinUrl } from "../src/lib/place-icons.ts";
 import {
   cemeteryCare, countKinds, formatHours, isPlace, nearestPlaces, PLACE_INFO, PLACE_KINDS, placeName, placeTitle, type PlaceKind, type PowerPlace, type StoredPlace,
 } from "../src/lib/places.ts";
+import { groupPlaces, openGroup, SPLIT_ZOOM } from "../src/lib/place-clusters.ts";
+import { loadView, saveView } from "../src/lib/map-session.ts";
 import { loadPlaces, readTile, tilesFor, type TileFile } from "../src/lib/place-tiles.ts";
 
 let fails = 0;
@@ -81,20 +83,54 @@ check("files needed: one inside a square, four near a corner", [tilesFor({ lat: 
   check("a kind added later does not break an older app", readTile("0_0", { v: "x", p: [[1, 99, 0, 0, [[1, 1]]]] }), []);
 }
 
+// --- circles on the map
+{
+  const p = (id: number, east: number, kind: PlaceKind = "praia"): PowerPlace => ({ id, kind, ...at(east, 0) });
+  // zoom 12 at this latitude: about 35 m per pixel, so 40 px are 1400 m
+  const list = [p(1, 0), p(2, 700), p(3, 1300), p(4, 2100), p(5, 9000)];
+  const ids = (zoom: number, sel?: number) => groupPlaces(list, zoom, sel).map((g) => g.places.map((x) => x.id).join());
+  check("pins that would cover each other become one circle", ids(12), ["1,2,3", "4", "5"]);
+  check("the selected place keeps its own pin", ids(12, 2), ["1,3", "2", "4", "5"]);
+  check("closer, each one has its own", ids(16), ["1", "2", "3", "4", "5"]);
+  check("places in the same spot can still be told apart at the closest zoom", groupPlaces([p(1, 0), p(2, 0)], SPLIT_ZOOM).length, 2);
+  const size = { width: 390, height: 480 };
+  const [group] = groupPlaces(list, 12);
+  const view = openGroup(group, 12, size);
+  check("opening a circle moves closer and separates its places", [view.zoom > 12, groupPlaces(group.places, view.zoom).length], [true, 3]);
+  check("...even when all of them are in the same spot", openGroup({ places: [p(1, 0), p(2, 0)], ...C }, 12, size).zoom, SPLIT_ZOOM);
+  check("no place is lost", groupPlaces(list, 5).flatMap((g) => g.places).length, 5);
+}
+
+// --- choices kept after a reload
+{
+  const kept = new Map<string, string>();
+  const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+  check("nothing saved yet", loadView(storage), null);
+  saveView(storage, { mode: "pontos", placeKind: "mina", placeRadius: 20000 });
+  check("mode, kind and distance come back", loadView(storage), { mode: "pontos", placeKind: "mina", placeRadius: 20000 });
+  kept.set("se.mapView", '{"mode":"pontos","placeKind":"xyz","placeRadius":7}');
+  check("unknown values fall back to the usual ones", loadView(storage), { mode: "pontos", placeKind: null, placeRadius: 5000 });
+  kept.set("se.mapView", "{quebrado");
+  check("damaged storage is ignored", loadView(storage), null);
+}
+
 // the real data shipped with the app
 const dir = path.resolve(import.meta.dirname, "../public/places");
 const files = fs.readdirSync(dir);
 let rows = 0;
 let bad = 0;
 const ids = new Set<number>();
+const wrong: string[] = [];
 for (const f of files) {
   const data = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")) as TileFile;
-  for (const [id, kind, , , lines] of data.p) {
+  for (const [id, kind, name, , lines] of data.p) {
+    if (name && (/fountain|piscina|condom[ií]nio|playgroun/i.test(name) && ["lago", "praia", "mata"].includes(PLACE_KINDS[kind]) || (/^lagoa/i.test(name) && PLACE_KINDS[kind] === "rio") || (/^jardim \d+$/i.test(name) && PLACE_KINDS[kind] === "cemiterio"))) wrong.push(name);
     rows++;
     ids.add(id);
     if (!Number.isSafeInteger(id) || !PLACE_KINDS[kind] || lines.length === 0 || lines.some((l) => l.length < 2 || l.length % 2 || l.some((n) => !Number.isInteger(n)))) bad++;
   }
 }
+check("shipped data: no pools, fountains, parts of a cemetery or lakes called rivers", wrong.slice(0, 10), []);
 check("shipped data: enough places, none malformed", [files.length > 500, ids.size > 100_000, rows > 100_000, bad], [true, true, true, 0]);
 
 (async () => {

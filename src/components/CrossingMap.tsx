@@ -1,7 +1,8 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { getMapStyle, loadGoogleMaps, prefersDark } from "@/lib/google-maps";
 import type { Crossing } from "@/lib/crossings";
-import { pinUrl } from "@/lib/place-icons";
+import { groupUrl, pinUrl } from "@/lib/place-icons";
+import { groupPlaces, openGroup } from "@/lib/place-clusters";
 import { PLACE_INFO, placeName, type PowerPlace } from "@/lib/places";
 
 interface Props {
@@ -48,8 +49,10 @@ export const CrossingMap = memo(function CrossingMap({ center, idleView, crossin
   const mapRef = useRef<any>(null);
   const userMarkerRef = useRef<any>(null);
   const markersRef = useRef<Map<number, { marker: any; look: string }>>(new Map());
-  const placeMarkersRef = useRef<Map<number, { marker: any; selected: boolean }>>(new Map());
+  const placeMarkersRef = useRef<Map<string, any>>(new Map());
   const zoomRef = useRef(zoom);
+  /** What the map really shows, after the person zooms by hand. */
+  const [mapZoom, setMapZoom] = useState(zoom);
   // Crossings can arrive before the map does: draw them as soon as it exists.
   const [mapReady, setMapReady] = useState(false);
   const resizeRef = useRef<ResizeObserver | null>(null);
@@ -86,6 +89,10 @@ export const CrossingMap = memo(function CrossingMap({ center, idleView, crossin
           tiltInteractionEnabled: false,
         });
         setMapReady(true);
+        mapRef.current.addListener("zoom_changed", () => {
+          const z = mapRef.current.getZoom();
+          if (typeof z === "number") setMapZoom(Math.round(z));
+        });
         // Tiles stay blank when the map was sized while hidden/animating: tell it whenever its box changes.
         if (typeof ResizeObserver !== "undefined") {
           resizeRef.current?.disconnect();
@@ -182,35 +189,46 @@ export const CrossingMap = memo(function CrossingMap({ center, idleView, crossin
     const map = mapRef.current;
     if (!map || typeof window === "undefined" || !window.google) return;
     const g = window.google;
-    const seen = new Set<number>();
-    places.forEach((p, i) => {
-      seen.add(p.id);
-      const selected = p.id === selectedId;
-      const drawn = placeMarkersRef.current.get(p.id);
-      if (drawn && drawn.selected === selected) return;
-      const size = selected ? [44, 54] : [32, 40];
-      const icon = {
-        url: pinUrl(p.kind, PLACE_INFO[p.kind].color),
-        scaledSize: new g.maps.Size(size[0], size[1]),
-        anchor: new g.maps.Point(size[0] / 2, size[1] - 1),
-      };
-      const zIndex = selected ? 900 : 500 - Math.min(i, 400); // the nearest one stays on top
-      if (drawn) {
-        drawn.marker.setIcon(icon);
-        drawn.marker.setZIndex(zIndex);
-        drawn.selected = selected;
-        return;
-      }
-      const marker = new g.maps.Marker({ position: { lat: p.lat, lng: p.lng }, map, icon, zIndex, title: placeName(p) });
-      marker.addListener("click", () => onSelectPlace?.(p));
-      placeMarkersRef.current.set(p.id, { marker, selected });
+    const seen = new Set<string>();
+    groupPlaces(places, mapZoom, selectedId).forEach((group, i) => {
+      const [first] = group.places;
+      const single = group.places.length === 1;
+      const selected = single && first.id === selectedId;
+      // The key says everything that is drawn: another key is another marker.
+      const key = single ? `${first.id}|${selected}` : group.places.map((p) => p.id).join();
+      seen.add(key);
+      if (placeMarkersRef.current.has(key)) return;
+      const sameKind = group.places.every((p) => p.kind === first.kind);
+      const [width, height] = !single ? [40, 40] : selected ? [44, 54] : [32, 40];
+      const marker = new g.maps.Marker({
+        position: { lat: group.lat, lng: group.lng },
+        map,
+        icon: {
+          url: single ? pinUrl(first.kind, PLACE_INFO[first.kind].color) : groupUrl(group.places.length, sameKind ? PLACE_INFO[first.kind].color : undefined),
+          scaledSize: new g.maps.Size(width, height),
+          anchor: new g.maps.Point(width / 2, single ? height - 1 : height / 2),
+        },
+        zIndex: selected ? 900 : 500 - Math.min(i, 400), // the nearest one stays on top
+        title: single ? placeName(first) : `${group.places.length} lugares, toque para aproximar`,
+      });
+      marker.addListener("click", () => {
+        if (single) {
+          onSelectPlace?.(first);
+          return;
+        }
+        const box = ref.current;
+        const view = openGroup(group, map.getZoom() ?? mapZoom, { width: box?.clientWidth ?? 390, height: box?.clientHeight ?? 480 });
+        map.setZoom(view.zoom);
+        map.panTo({ lat: view.lat, lng: view.lng });
+      });
+      placeMarkersRef.current.set(key, marker);
     });
-    for (const [id, { marker }] of placeMarkersRef.current) {
-      if (seen.has(id)) continue;
+    for (const [key, marker] of placeMarkersRef.current) {
+      if (seen.has(key)) continue;
       marker.setMap(null);
-      placeMarkersRef.current.delete(id);
+      placeMarkersRef.current.delete(key);
     }
-  }, [places, selectedId, onSelectPlace, mapReady]);
+  }, [places, selectedId, onSelectPlace, mapReady, mapZoom]);
 
   useEffect(() => {
     if (!mapRef.current || !selectedId) return;

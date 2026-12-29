@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { findCrossings } from "@/lib/crossings.functions";
 import { fetchCrossingsLocal, peekCrossingsLocal, saveCrossingsLocal } from "@/lib/crossings-local-cache";
 import { FINAL_LIMIT, within } from "@/lib/crossings-cache";
-import { alreadyShown, getMapSession, narrowShown, samePlace, sameResults, setMapSession, type MapMode, type ShownResults } from "@/lib/map-session";
+import { alreadyShown, getMapSession, loadView, narrowShown, samePlace, sameResults, saveView, setMapSession, type MapMode, type ShownResults } from "@/lib/map-session";
 import { clearLoginReturn, peekLoginReturn, tabStorage, type LoginReturn } from "@/lib/login-return";
 import { formatDistance, formatFound, formatRadius, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
 import { geocode, reverseGeocode } from "@/lib/geocode.functions";
@@ -142,15 +142,27 @@ function HomePage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [geoConsent, setGeoConsent] = useState<"pending" | "granted" | "denied">("pending");
   const [consentLoaded, setConsentLoaded] = useState(false);
+  const [viewLoaded, setViewLoaded] = useState(false);
   // Back from signing in: reopen the crossing the visitor was looking at.
   const resume = useRef<LoginReturn | null>(null);
   useEffect(() => {
+    // Reloaded page: the same choice as before (a visit to another tab already keeps it in memory).
+    const saved = before ? null : loadView(tabStorage());
+    if (saved) {
+      setMode(saved.mode);
+      setPlaceKind(saved.placeKind);
+      setPlaceRadius(saved.placeRadius);
+    }
+    setViewLoaded(true);
     resume.current = peekLoginReturn(tabStorage());
     clearLoginReturn(tabStorage());
     if (!resume.current) return;
     setSelected(resume.current.crossing);
-    if (isPlace(resume.current.crossing)) setMode("pontos");
-  }, []);
+    setMode(isPlace(resume.current.crossing) ? "pontos" : "encruzilhadas");
+  }, [before]);
+  useEffect(() => {
+    if (viewLoaded) saveView(tabStorage(), { mode, placeKind, placeRadius });
+  }, [viewLoaded, mode, placeKind, placeRadius]);
   useEffect(() => {
     try {
       const v = window.localStorage.getItem("se.geoConsent");

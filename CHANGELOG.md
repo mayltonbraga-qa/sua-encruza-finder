@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.11.2** (2026-12-29). Versão em produção.
+**Versão atual: v1.11.4** (2026-12-29). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.11.2)
+## Totais desde o começo (v0.1.0 → v1.11.4)
 
-- **111 alterações**: 59 defeitos corrigidos, 20 funcionalidades novas, 32 melhorias.
+- **115 alterações**: 63 defeitos corrigidos, 20 funcionalidades novas, 32 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -35,7 +35,15 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.10.9 | 2026-12-24 | 1 | 0 | 0 | 1 |
 | 1.11.0 | 2026-12-29 | 0 | 2 | 1 | 3 |
 | 1.11.2 | 2026-12-29 | 1 | 0 | 0 | 1 |
-| **Total** | | **59** | **20** | **32** | **111** |
+| 1.11.4 | 2026-12-29 | 4 | 0 | 0 | 4 |
+| **Total** | | **63** | **20** | **32** | **115** |
+
+## v1.11.4 — 2026-12-29 — Correções do QA dos pontos de força
+
+- [Defeito] Com a ficha de um lugar aberta, o botão voltar saía do mapa (ou do app); agora ele só fecha a ficha, também nas encruzilhadas e nos favoritos
+- [Defeito] Em 10 e 20 km os ícones do mapa ficavam uns sobre os outros; agora os próximos viram um círculo com a quantidade, e tocar nele aproxima o mapa
+- [Defeito] Piscinas, fontes, clubes, áreas verdes de condomínio e partes de cemitério apareciam como pontos de força, e algumas lagoas apareciam como rio
+- [Defeito] Recarregar a página voltava para Encruzilhadas; agora o modo, o tipo de lugar e a distância escolhidos continuam
 
 ## v1.11.2 — 2026-12-29 — Pontos de força sem depender de servidores de fora
 

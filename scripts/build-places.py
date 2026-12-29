@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 import sys
+import unicodedata
 from pathlib import Path
 
 import pyarrow.compute as pc
@@ -32,16 +33,27 @@ OUT = Path(__file__).resolve().parent.parent / "public" / "places"
 BUCKET = "overturemaps-us-west-2/release"
 NOT_A_LAKE = {"river", "canal", "stream", "stream_pool", "reservoir", "basin", "wastewater", "ditch", "moat", "lock", "fountain",
               "reflecting_pool", "fish_pass", "pool", "tidal_pool", "rapids", "waterfall"}
-# Names that show the map drew something else: pools, fountains, squares, plantations, sewage ponds.
+# All of these are matched against names in lower case and without accents.
+# Names that show the map drew something else: pools, fountains, squares, plantations, sewage ponds, parts of a cemetery.
 WRONG_NAME = {
-    "praia": r"(parquinho|quadra|campo|rua|areia|v[ôo]lei)\b",
-    "mina": r"(chafariz|praça|monumento)\b",
-    "mata": r"(plantio|planta[çc]|eucal|pinus|laranja|(re)?florestamento|canteiro|jardim|jardins|praça|terreno|companhia|quartel|centro de instru|lab_|uc-|"
-            r"fazenda|sítio|chácara|sistema|trees?\b|(matos?|árvores?|arvores?|arauc[áa]rias?|mangueiras?)$)",
-    "lago": r"(pi[s]?cinas?|quadra|fonte|chafariz|espelho|tanque|viveiro|tratamento|resíduos|carcinicultura|reservat[óo]rio|barraginha|barreiro|barrero|"
-            r"sabesp|capta[çc]|aquário|esta[çc][ãa]o|conjunto|pesque|na$)",
+    "praia": r"^(parquinho|quadra|campo|rua|areia|volei|cachoeira|vegetacao)\b|^[a-z]\d+$|playgroun|piscina|condominio|residencial|parque aquatico|descanso",
+    "mina": r"^(chafariz|praca|monumento)\b",
+    "cemiterio": r"^(jardim|quadra|setor|bloco|ala|lote|ps) ?\d+$|mortuari|velorio|\bfeira\b",
+    "mata": r"^(plantio|plantac|laranja|(re)?florestamento|canteiro|jardim|jardins|praca|terreno|companhia|quartel|centro de instru|lab_|uc-|fazenda|sitio|"
+            r"chacara|sistema|mato$|matos$)|eucal|pinus|silvicultur|manejada|agroflorest|area verde|condominio|residencia|campus|universidade|clube|servidao",
+    "lago": r"^(quadra|fonte|chafariz|espelho|tanque|viveiro|conjunto|pesque|barraginha|barreiro|barrero|na )|pi[s]?cina|fountain|clube|condominio|hotel|resort|"
+            r"aquatic|aquario|esgoto|pluvia|tratamento|estabiliza|decanta|residuo|efluente|carcinicultura|piscicultura|reservatorio|sabesp|captac|estacao|jazida",
+    "rio": r"^rua\b|canaleta|esgoto|drenagem|escoamento|aducao|extravasor",
 }
-RIVER_NAME = r"(rio|río|ribeirão|ribeirao|córrego|corrego|riacho|arroio|igarapé|igarape)\b"
+# Woods and lakes are drawn for any plot or tank: the name must also say that it is one.
+RIGHT_NAME = {
+    "mata": r"\b(mata|matas|matinha|floresta|florestal|bosque|bosques|parque|reserva|ilha|ilhas|serra|serrinha|morro|morros|monte|pico|caatinga|cerrado|capao|"
+            r"horto|refugio|rppn|ecologica|app|restinga|selva|vegetacao|ambiental|preservacao|monumento natural|terra indigena|bambu|bambuzal|carnaubal)\b",
+    "lago": r"lago|logoa|lgoa|lagu|ac+ud|\brepresa|\bbarrage|\bpoco|\bpocao|\bnascente|\bbaia|\bmeandro|\bbrejo|\bvarzea|\bbanhado|\bcacimba|\bolho d|\bagua",
+}
+NO_NAME = {"cachoeira", "cascata", "mangue", "manguezal", "cemiterio", "cementerio", "nascente", "nascente de agua", "agua", "fonte", "sem nome"}
+RIVER_NAME = r"(rio|ribeirao|corrego|riacho|arroio|igarape|canal|furo|parana)\b(?! de agua$)"
+LAKE_NAME = r"(lagoa|lago|lagoinha|laguna|acude|baia)\b"
 
 proxy = os.environ.get("HTTPS_PROXY")
 s3 = fs.S3FileSystem(anonymous=True, region="us-west-2", **({"proxy_options": proxy} if proxy else {}))
@@ -53,11 +65,20 @@ def table(release, path, where, columns):
     return data.to_table(filter=where, columns=columns).to_pylist()
 
 
+def plain(name):
+    return unicodedata.normalize("NFD", name).encode("ascii", "ignore").decode().lower().strip()
+
+
 def kind_of(t, name):
     kind = kind_by_tags(t, name)
-    if kind == "lago" and re.match(RIVER_NAME, name, re.I):
-        return "rio"  # the water surface of a wide river
-    return None if kind in WRONG_NAME and re.match(WRONG_NAME[kind], name, re.I) else kind
+    said = plain(name)
+    if kind == "lago" and re.match(RIVER_NAME, said):
+        kind = "rio"  # the water surface of a wide river
+    elif kind == "rio" and re.match(LAKE_NAME, said):
+        kind = "lago"  # a river line drawn across a lake
+    if name and kind in WRONG_NAME and re.search(WRONG_NAME[kind], said):
+        return None
+    return None if kind in RIGHT_NAME and not re.search(RIGHT_NAME[kind], said) else kind
 
 
 def kind_by_tags(t, name):
@@ -139,6 +160,10 @@ def main():
         name = ((row["names"] or {}).get("primary") or "").strip()
         tags = dict(row["source_tags"] or [])
         kind = kind_of(tags, name)
+        if plain(name) in NO_NAME:
+            name = ""  # the app names it by kind and distance
+            if kind in ("praia", "mata", "lago", "rio"):
+                continue  # shown only with a real name
         pid = place_id(row["sources"][0]["record_id"])
         g = shapely.from_wkb(row["geometry"])
         if not kind or pid in seen or not brazil.intersects(g):

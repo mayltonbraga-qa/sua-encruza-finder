@@ -38,4 +38,6 @@
 - Widen a 5 km crossing search in steps (crossings-cache.ts) and stop at 200 results, because the full circle is too heavy for the public Overpass servers.
 - Keep the map tab's results, filters and position in map-session.ts, written only by browser effects, since on the server that module is shared by every visitor.
 - Keep power places (Pontos de força) in places.ts (kinds, reading, texts). Their data ships with the app in public/places, written by scripts/build-places.py and read by place-tiles.ts; change both sides together, never edit those files by hand, and never go back to Overpass for them (it does not answer searches this wide).
+- Fix a wrong name or kind of a power place in the name rules of scripts/build-places.py, then run it again.
+- Close sheets through useBackClose so "voltar" closes the sheet instead of leaving the screen.
 - Keep ids of power places stable (ways + 1e14, relations + 2e14) because favorites and reviews are stored by that number. Append new kinds to PLACE_KINDS; the data files store the position.

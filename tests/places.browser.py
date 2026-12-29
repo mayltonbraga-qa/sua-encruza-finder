@@ -23,7 +23,7 @@ KINDS = ['cachoeira', 'praia', 'mina', 'mata', 'lago', 'rio', 'mangue', 'cemiter
 TILE = json.dumps({'v': 'x', 'p': [[i, KINDS.index(k), n or 0, x.get('hours', 0), [[7770, round((-22.966 + d / 111195 + 23) * 10000)]]] for i, k, n, d, x in PLACES]})
 FAKE_MAPS = '''
 window.markers = new Set(); window.pins = () => [...window.markers].filter(m => m.o.map === window.map); window.zooms = [];
-class M { constructor(el, o) { this.o = o; window.map = this; window.zooms.push(o.zoom); } setCenter() {} getCenter() { return null; } setZoom(z) { window.zooms.push(z); } setOptions() {} panTo() {} addListener() {} }
+class M { constructor(el, o) { this.o = o; this.z = o.zoom; this.on = {}; window.map = this; window.zooms.push(o.zoom); } setCenter() {} getCenter() { return null; } getZoom() { return this.z; } setZoom(z) { window.zooms.push(z); if (z !== this.z) { this.z = z; this.on.zoom_changed?.(); } } setOptions() {} panTo() {} addListener(n, f) { this.on[n] = f; } }
 class K { constructor(o) { this.o = o; window.markers.add(this); } setMap(m) { if (!m) window.markers.delete(this); } setIcon(i) { this.o.icon = i; } setZIndex() {} setPosition() {} addListener(n, f) { this.click = f; } }
 window.google = { maps: { Map: M, Marker: K, Size: class { constructor(w, h) { this.w = w; } }, Point: class {}, SymbolPath: { CIRCLE: 0 }, ControlPosition: { RIGHT_CENTER: 1 }, event: { trigger() {} } } };
 window.__initSuaEncruzaMap();
@@ -86,12 +86,17 @@ async def journey(browser):
     print('PASS opens on Encruzilhadas and does not ask for places')
     await button('Pontos de força').click()
     await expect(page.get_by_text('7 lugares', exact=True)).to_be_visible()
-    # the user marker + 7 pins, no crossing left
-    assert await page.evaluate('window.pins().length') == 8, await page.evaluate('window.pins().length')
-    icons = await page.evaluate("[...window.markers].map(m => m.o.icon.url).filter(Boolean)")
-    assert len(icons) == 7 and all('<svg' in unquote(i) for i in icons)
+    # no crossing left: the user marker, one circle for the 5 nearest places and another for the last 2
+    titles = await page.evaluate("window.pins().map(m => m.o.title).filter(Boolean)")
+    assert titles == ['5 lugares, toque para aproximar', '2 lugares, toque para aproximar'], titles
+    icons = await page.evaluate("window.pins().map(m => m.o.icon.url).filter(Boolean)")
+    assert len(icons) == 2 and all('<svg' in unquote(i) for i in icons) and '>5</text>' in unquote(icons[0])
     assert (await page.evaluate('window.zooms')).pop() == 12
     print('PASS places on the list and on the map, zoomed out')
+    await page.evaluate("window.pins().find(m => m.o.title?.startsWith('5 lugares')).click()")
+    await page.wait_for_function("window.pins().filter(m => m.o.title).length > 3")
+    assert await page.evaluate('window.map.z') > 12
+    print('PASS touching a circle comes closer and shows its places')
     text = await page.locator('section', has=button('Pontos de força')).inner_text()
     assert 'sem nome' not in text.lower(), text
     await expect(page.get_by_role('button', name='Mina de água · 600 m')).to_be_visible()
@@ -103,7 +108,7 @@ async def journey(browser):
     await button('Cachoeira').click()
     await expect(page.get_by_role('heading', name='Cachoeiras próximas')).to_be_visible()
     await expect(page.get_by_text('2 lugares', exact=True)).to_be_visible()
-    assert await page.evaluate('window.pins().length') == 3
+    await page.wait_for_function('window.pins().length === 3')
     await button('10 km').click()
     await expect(page.get_by_text('3 lugares', exact=True)).to_be_visible()
     asked = len(b.files)
@@ -171,6 +176,63 @@ async def journey(browser):
     await page.context.close()
 
 
+async def back_button(browser):
+    page = await new_page(browser, Backend())
+    button = lambda n: page.get_by_role('button', name=n, exact=True)
+    sheet = page.get_by_role('dialog')
+    address = page.url
+    # a crossing
+    await page.locator('li button').first.click()
+    await expect(sheet).to_be_visible()
+    await page.go_back()
+    await expect(sheet).to_have_count(0)
+    assert page.url == address, page.url
+    # a place, far down the list: the list stays where it was
+    await button('Pontos de força').click()
+    item = page.get_by_role('button', name='Cemitério de São João Batista')
+    await item.scroll_into_view_if_needed()
+    await page.wait_for_timeout(300)
+    top = await page.evaluate('scrollY')
+    entries = await page.evaluate('history.length')
+    for close in ('back', 'x', 'back', 'x'):
+        await item.click()
+        await expect(sheet).to_be_visible()
+        await (page.go_back() if close == 'back' else sheet.get_by_role('button', name='Fechar').click())
+        await expect(sheet).to_have_count(0)
+        await page.wait_for_timeout(400)
+        assert page.url == address and await page.evaluate('scrollY') == top, (close, page.url, top, await page.evaluate('scrollY'))
+    assert await page.evaluate('history.length') <= entries + 1, 'closing leaves entries behind'
+    await expect(page.get_by_text('7 lugares', exact=True)).to_be_visible()
+    print('PASS voltar closes the sheet and stays on the map, where it was')
+
+    # reload: same mode, kind and distance
+    await button('10 km').click()
+    await button('Cachoeira').click()
+    await page.reload()
+    await expect(button('Pontos de força')).to_have_attribute('aria-pressed', 'true')
+    await expect(button('Cachoeira')).to_have_attribute('aria-pressed', 'true')
+    await expect(page.get_by_text('3 lugares', exact=True)).to_be_visible()
+    print('PASS a reload keeps the choices')
+
+    # after closing, voltar works as usual
+    await page.get_by_role('link', name='Favoritos').click()
+    await expect(page.get_by_text('Entre para salvar favoritos')).to_be_visible()
+    await page.go_back()
+    await expect(button('Pontos de força')).to_be_visible()
+    assert not page.problems, page.problems
+    print('PASS voltar between the tabs')
+    # signing in from a sheet and giving up
+    await page.get_by_role('button', name='Cachoeira dos Primatas').click()
+    await sheet.get_by_role('button', name='Favoritar').click()
+    await page.get_by_role('button', name='Entrar', exact=True).click()
+    await expect(page).to_have_url(re.compile('/auth'))
+    await page.go_back()
+    await expect(button('Pontos de força')).to_be_visible()
+    assert not page.problems, page.problems
+    print('PASS voltar from the login goes to the map')
+    await page.context.close()
+
+
 async def failure(browser):
     b = Backend()
     b.fail = True
@@ -198,7 +260,7 @@ async def dark(browser):
 async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch()
-        await asyncio.gather(journey(browser), failure(browser), dark(browser))
+        await asyncio.gather(journey(browser), back_button(browser), failure(browser), dark(browser))
         await browser.close()
     print('ALL PASSED')
 
