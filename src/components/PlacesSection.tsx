@@ -74,7 +74,7 @@ export function PlacesSection({ all, visible, kind, onKind, radius, onRadius, lo
       {visible.length === 0 && !loading && !problem && (
         <p className="py-8 text-center text-sm text-muted-foreground">
           {kind ? PLACE_INFO[kind].none : "Nenhum lugar registrado"} em até {formatRadius(radius)}.{" "}
-          {radius < PLACE_RADII[PLACE_RADII.length - 1] ? "Aumente a distância para procurar mais longe." : "O mapa ainda não tem todos os lugares."}
+          {radius < PLACE_RADII[PLACE_RADII.length - 1] ? "Aumente a distância para procurar mais longe." : "O mapa ainda não tem todos os lugares e cobre só o Brasil."}
         </p>
       )}
 
@@ -97,6 +97,13 @@ export function PlacesSection({ all, visible, kind, onKind, radius, onRadius, lo
         <Button variant="outline" onClick={() => setPageSize((n) => n + PAGE)} className="mt-3 w-full">
           Mostrar mais ({visible.length - pageSize} restantes)
         </Button>
+      )}
+      {all.length > 0 && (
+        <p className="mt-3 text-center text-[11px] text-muted-foreground">
+          Dados: © colaboradores do{" "}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">OpenStreetMap</a>.
+          Podem faltar lugares.
+        </p>
       )}
     </>
   );

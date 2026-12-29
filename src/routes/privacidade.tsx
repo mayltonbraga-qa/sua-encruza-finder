@@ -45,7 +45,7 @@ function PrivacyPage() {
           <p>
             Com a sua permissão, usamos a posição do aparelho para centralizar o mapa e calcular distâncias. Nosso
             servidor recebe essa posição para fazer a busca, mas <strong>não a guarda</strong>. Guardamos apenas uma
-            área aproximada (arredondada em cerca de 275 m) com os lugares encontrados, por até 30 dias, sem
+            área aproximada (arredondada em cerca de 275 m) com as encruzilhadas encontradas, por até 30 dias, sem
             ligação com você, para acelerar buscas de outras pessoas na mesma região.
           </p>
           <p>
@@ -75,7 +75,7 @@ function PrivacyPage() {
               Google pelo nosso servidor para encontrar o local.
             </li>
             <li>
-              <strong>OpenStreetMap (Overpass):</strong> fonte dos dados de ruas e lugares. Normalmente a consulta é feita
+              <strong>OpenStreetMap (Overpass):</strong> fonte dos dados de ruas. Normalmente a consulta é feita
               pelo nosso servidor, sem o seu IP. Se o servidor estiver indisponível, o app consulta direto do seu
               aparelho e o serviço passa a receber o seu IP.
             </li>
@@ -84,6 +84,10 @@ function PrivacyPage() {
               técnicos de funcionamento.
             </li>
           </ul>
+          <p>
+            Os pontos de força vêm de uma cópia do OpenStreetMap guardada no próprio app: essa busca não envia sua posição
+            exata, só pede o arquivo da região (cerca de 110 km de lado).
+          </p>
           <p>Não vendemos seus dados nem usamos publicidade.</p>
         </Section>
 

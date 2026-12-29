@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getCrossingsCached } from "./crossings-cache";
-import { databaseStore } from "./database-store";
+import { getCrossingsCached, type CacheStore } from "./crossings-cache";
 import { fetchCrossings } from "./overpass";
 import type { Crossing } from "./crossings";
 
@@ -16,7 +15,28 @@ export const findCrossings = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     try {
-    const store = databaseStore<Crossing>();
+    // Admin client only inside the handler: *.functions.ts ships to the client bundle.
+    const store: CacheStore = {
+      async get(key) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: row, error } = await supabaseAdmin
+          .from("crossing_cache")
+          .select("payload, fetched_at")
+          .eq("cache_key", key)
+          .maybeSingle();
+        if (error) throw error;
+        if (!row) return null;
+        return { payload: row.payload as unknown as Crossing[], fetchedAt: Date.parse(row.fetched_at) };
+      },
+      async set(key, payload) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { error } = await supabaseAdmin
+          .from("crossing_cache")
+          .upsert({ cache_key: key, payload: payload as unknown as never, fetched_at: new Date().toISOString() });
+        if (error) throw error;
+      },
+    };
+
     const { crossings, source } = await getCrossingsCached(
       { store, fetcher: fetchCrossings, log: (m, e) => console.warn(`[crossings] ${m}`, e) },
       { lat: data.lat, lng: data.lng },
