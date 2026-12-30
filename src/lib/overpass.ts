@@ -5,11 +5,11 @@ import { cleanStreetName, isAccessWay } from "./street-label";
 // React Native (Expo) version of the app.
 
 // Public, worldwide instances. (overpass.kumi.systems is now overpass.private.coffee: same service.)
-// The main one allows only ~2 queries/minute per IP, so the others matter.
+// The main one allows only ~2 queries/minute per IP, so the other one matters.
+// They are named in /privacidade: change it together with this list.
 const ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
-  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ];
 const ENDPOINT_TIMEOUT_MS = 30000;
 // Exported so tests can guard it: the query itself allows [timeout:25], and a

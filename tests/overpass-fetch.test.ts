@@ -36,15 +36,15 @@ const res = (status: number, body?: unknown) =>
     let msg = "";
     try { await fetchCrossings(O, 500); } catch (e) { msg = (e as Error).message; }
     check("error lists every endpoint and reason",
-      [msg.includes("overpass-api.de: HTTP 429"), msg.includes("overpass.private.coffee: HTTP 406"), msg.includes("maps.mail.ru: HTTP 429")],
-      [true, true, true]);
+      [msg.includes("overpass-api.de: HTTP 429"), msg.includes("overpass.private.coffee: HTTP 406")],
+      [true, true]);
   }
   // 3) partial answer (200 + runtime remark) is treated as a failure, not as "no crossings"
   {
     let n = 0;
-    globalThis.fetch = (async () => (++n < 3 ? res(200, { elements: [], remark: "runtime error: Query timed out" }) : res(200, good))) as typeof fetch;
+    globalThis.fetch = (async () => (++n < 2 ? res(200, { elements: [], remark: "runtime error: Query timed out" }) : res(200, good))) as typeof fetch;
     const r = await fetchCrossings(O, 500);
-    check("incomplete answers are skipped", [n, r.length], [3, 1]);
+    check("incomplete answers are skipped", [n, r.length], [2, 1]);
   }
   // 4) network exception
   {
@@ -65,12 +65,12 @@ const res = (status: number, body?: unknown) =>
     try { await fetchCrossings(O, 500); } catch (e) { msg = (e as Error).message; }
     check("XML error is explained, not a JSON parse error", [msg.includes("runtime error: Query timed out"), msg.includes("Unexpected token")], [true, false]);
   }
-  // 6) the three endpoints are distinct services
+  // 6) the two endpoints are distinct services
   {
     const urls: string[] = [];
     globalThis.fetch = (async (u: string) => { urls.push(u); return res(500); }) as typeof fetch;
     try { await fetchCrossings(O, 500); } catch {}
-    check("3 distinct hosts, no kumi duplicate", [new Set(urls.map((u) => new URL(u).hostname)).size, urls.some((u) => u.includes("kumi"))], [3, false]);
+    check("only the two hosts named in /privacidade", [...new Set(urls.map((u) => new URL(u).hostname))], ["overpass-api.de", "overpass.private.coffee"]);
   }
   // 7) the real private.coffee error page (2026-12-17: broken database, no <remark>):
   // the cause must be shown, not the OSM license text that used to fill the toast
