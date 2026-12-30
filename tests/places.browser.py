@@ -99,9 +99,9 @@ async def journey(browser):
     print('PASS touching a circle comes closer and shows its places')
     text = await page.locator('section', has=button('Pontos de força')).inner_text()
     assert 'sem nome' not in text.lower(), text
-    await expect(page.get_by_role('button', name='Mina de água · 600 m')).to_be_visible()
+    await expect(page.get_by_role('button', name='Mina de água 600 m')).to_be_visible()
     assert text.count('600 m') == 1, text
-    print('PASS a place without a name has an automatic one, and the distance is not repeated')
+    print('PASS a place without a name has its kind as title and the distance on the right')
     await page.wait_for_timeout(300)
     await page.screenshot(path=OUT / 'todos.png', full_page=True)
 
@@ -278,6 +278,63 @@ async def origin(browser):
     await context.close()
 
 
+async def slow_map(browser):
+    """Google Maps arrives after the mode and the distance were chosen."""
+    context = await browser.new_context(viewport={'width': 390, 'height': 844})
+    await context.add_init_script("localStorage.setItem('se.geoConsent','denied')")
+    b = Backend()
+    arrived = asyncio.Event()
+
+    async def late(route):
+        await arrived.wait()
+        await route.fulfill(status=200, content_type='text/javascript', body=FAKE_MAPS)
+    await context.route('https://maps.googleapis.com/**', late)
+    await context.route('**/_serverFn/**', b.rpc)
+    await context.route('**/places/*.json', b.file)
+    await context.route(DB + '/**', lambda r: r.fulfill(status=200, content_type='application/json', body='[]'))
+    page = await context.new_page()
+    await page.goto(f'{APP}/?lat=-22.966&lng=-43.223', wait_until='domcontentloaded')
+    await expect(page.get_by_text('1 ponto', exact=True)).to_be_visible()
+    await expect(page.get_by_role('status', name='Preparando o mapa', exact=True)).to_have_count(0)
+    await page.get_by_role('button', name='Pontos de força', exact=True).click()
+    await expect(page.get_by_text('7 lugares', exact=True)).to_be_visible()
+    arrived.set()
+    await page.wait_for_function('window.pins?.().length > 1')
+    await page.wait_for_timeout(300)
+    titles = await page.evaluate('window.pins().filter(m => m.o.zIndex !== 999).map(m => m.o.title)')
+    assert titles == ['5 lugares, toque para aproximar', '2 lugares, toque para aproximar'], titles
+    assert await page.evaluate('window.pins().find(m => m.o.zIndex === 999).o.clickable') is False, 'the starting point takes the tap meant for a circle'
+    print('PASS circles also appear when the map arrives late')
+    await context.close()
+
+
+async def hidden_filter(browser):
+    page = await new_page(browser, Backend())
+    button = lambda n: page.get_by_role('button', name=n, exact=True)
+    await button('Pontos de força').click()
+    await expect(page.get_by_text('7 lugares', exact=True)).to_be_visible()
+    await button('Mangue').click()
+    await expect(page.get_by_text('Há 7 lugares de outros tipos', exact=True)).to_be_visible()
+    await button('Encruzilhadas').click()
+    await button('Pontos de força').click()
+    await expect(button('Mangue')).to_be_in_viewport(ratio=1)
+    print('PASS the active filter is on screen when the tab opens again')
+    await page.reload()
+    await expect(button('Mangue')).to_have_attribute('aria-pressed', 'true')
+    await expect(button('Mangue')).to_be_in_viewport(ratio=1)
+    await expect(page.get_by_text('Há 7 lugares de outros tipos', exact=True)).to_be_visible()
+    await page.wait_for_timeout(300)
+    await page.screenshot(path=OUT / 'filtro-ativo.png', full_page=True)
+    print('PASS and after a reload')
+    await button('Ver todos').click()
+    await expect(page.get_by_text('7 lugares', exact=True)).to_be_visible()
+    await expect(button('Todos')).to_have_attribute('aria-pressed', 'true')
+    await expect(button('Todos')).to_be_in_viewport(ratio=1)
+    assert not page.problems, page.problems
+    print('PASS "Ver todos" clears the filter')
+    await page.context.close()
+
+
 async def failure(browser):
     b = Backend()
     b.fail = True
@@ -305,7 +362,7 @@ async def dark(browser):
 async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch()
-        await asyncio.gather(journey(browser), back_button(browser), origin(browser), failure(browser), dark(browser))
+        await asyncio.gather(journey(browser), back_button(browser), origin(browser), slow_map(browser), hidden_filter(browser), failure(browser), dark(browser))
         await browser.close()
     print('ALL PASSED')
 

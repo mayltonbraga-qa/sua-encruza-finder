@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.11.4** (2026-12-29). Versão em produção.
+**Versão atual: v1.11.6** (2026-12-30). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.11.4)
+## Totais desde o começo (v0.1.0 → v1.11.6)
 
-- **119 alterações**: 66 defeitos corrigidos, 20 funcionalidades novas, 33 melhorias.
+- **125 alterações**: 71 defeitos corrigidos, 20 funcionalidades novas, 34 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -37,7 +37,21 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.11.2 | 2026-12-29 | 1 | 0 | 0 | 1 |
 | 1.11.3 | 2026-12-29 | 1 | 0 | 0 | 1 |
 | 1.11.4 | 2026-12-29 | 6 | 0 | 1 | 7 |
-| **Total** | | **66** | **20** | **33** | **119** |
+| 1.11.5 | 2026-12-29 | 2 | 0 | 0 | 2 |
+| 1.11.6 | 2026-12-30 | 3 | 0 | 1 | 4 |
+| **Total** | | **68** | **20** | **33** | **121** |
+
+## v1.11.6 — 2026-12-30 — Filtro, distâncias e nomes
+
+- [Defeito] O filtro ativo ficava fora da tela ao voltar para Pontos de força ou recarregar; agora a faixa rola até ele e, se ele não achar nada, a tela diz quantos lugares de outros tipos há e oferece "Ver todos"
+- [Defeito] A distância em linha reta e o tempo a pé pareciam os de uma rota; agora a tela diz "em linha reta" e "a partir de", também nas encruzilhadas
+- [Defeito] Distâncias apareciam com ponto ("1.13 km"); agora usam vírgula em todo o app
+- [Melhoria] Lugar sem nome não repete a distância no título, e o detalhe mostra o bairro quando o endereço traz um
+
+## v1.11.5 — 2026-12-29 — Círculos do mapa
+
+- [Defeito] Quando o mapa demorava a carregar, os círculos não apareciam e os ícones voltavam a ficar uns sobre os outros
+- [Defeito] A marca do ponto de partida cobria o número do círculo mais próximo e impedia o toque nele
 
 ## v1.11.4 — 2026-12-29 — Correções do QA dos pontos de força
 

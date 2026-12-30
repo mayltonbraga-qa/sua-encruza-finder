@@ -98,8 +98,8 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
   const place = isPlace(crossing) ? crossing : null;
   const junction = isPlace(crossing) ? null : crossing;
   const info = place && PLACE_INFO[place.kind];
-  const title = isPlace(crossing) ? placeTitle(crossing) : crossingTitle(crossing);
-  // Saved and shared without the distance, which is only true here and now.
+  const title = isPlace(crossing) ? placeTitle(crossing, area) : crossingTitle(crossing);
+  // Saved and shared without the district: the address goes along with it.
   const plainTitle = place ? placeName(place) : title;
   const cemetery = place?.kind === "cemiterio";
   const walkable = !place || crossing.distanceMeters == null || crossing.distanceMeters <= WALK_MAX_M;
@@ -209,12 +209,12 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
         {crossing.distanceMeters != null && (
           <div className={`px-5 grid gap-3 text-sm ${walkable ? "grid-cols-2" : "grid-cols-1"}`}>
             <div className="rounded-lg bg-secondary/60 border border-border p-3">
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Distância</div>
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Distância em linha reta</div>
               <div className="font-display text-lg text-gold">{formatDistance(crossing.distanceMeters)}</div>
             </div>
             {walkable && (
             <div className="rounded-lg bg-secondary/60 border border-border p-3">
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Tempo a pé</div>
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Tempo a pé (estimativa)</div>
               <div className="font-display text-lg text-gold">{formatWalkTime(crossing.distanceMeters)}</div>
             </div>
             )}

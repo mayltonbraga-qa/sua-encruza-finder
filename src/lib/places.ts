@@ -1,4 +1,4 @@
-import { formatDistance, haversine, type Crossing } from "./crossings";
+import { haversine, type Crossing } from "./crossings";
 
 // "Pontos de força": places of nature and cemeteries, from OpenStreetMap. Pure TypeScript, no DOM.
 // The data is a copy kept in public/places (see place-tiles.ts): the public map servers are too slow for it.
@@ -51,9 +51,10 @@ export const PLACE_INFO: Record<PlaceKind, KindInfo> = {
 
 /** Name used where the distance would soon be wrong: favorites, sharing. */
 export const placeName = (p: Pick<PowerPlace, "kind" | "name">) => p.name?.trim() || PLACE_INFO[p.kind].label;
-/** Name on screen. A place OSM knows only by position is told apart by its distance: "Mina de água · 606 m". */
-export function placeTitle(p: Pick<PowerPlace, "kind" | "name" | "distanceMeters">): string {
-  return p.name?.trim() || p.distanceMeters == null ? placeName(p) : `${placeName(p)} · ${formatDistance(p.distanceMeters)}`;
+/** Name on screen. A place OSM knows only by position gets its district, once known: "Mangue em Guaratiba". */
+export function placeTitle(p: Pick<PowerPlace, "kind" | "name">, area?: string | null): string {
+  const district = area?.includes(", ") ? area.slice(0, area.lastIndexOf(", ")) : null; // "Guaratiba, Rio de Janeiro - RJ"
+  return p.name?.trim() || !district ? placeName(p) : `${placeName(p)} em ${district}`;
 }
 
 const DAYS: Record<string, string> = { Mo: "seg", Tu: "ter", We: "qua", Th: "qui", Fr: "sex", Sa: "sáb", Su: "dom", PH: "feriados" };

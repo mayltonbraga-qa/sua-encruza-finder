@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { haversine } from "../src/lib/crossings.ts";
+import { formatDistance, formatWalkTime, haversine } from "../src/lib/crossings.ts";
 import { favoriteCrossing, favoritePlace } from "../src/lib/favorite-crossing.ts";
 import { PLACE_ICONS, pinUrl } from "../src/lib/place-icons.ts";
 import {
-  cemeteryCare, countKinds, formatHours, isPlace, nearestPlaces, PLACE_INFO, PLACE_KINDS, placeName, placeTitle, type PlaceKind, type PowerPlace, type StoredPlace,
+  cemeteryCare, countKinds, formatHours, isPlace, nearestPlaces, PLACE_INFO, PLACE_KINDS, placeTitle, type PlaceKind, type PowerPlace, type StoredPlace,
 } from "../src/lib/places.ts";
 import { groupPlaces, openGroup, SPLIT_ZOOM } from "../src/lib/place-clusters.ts";
 import { loadView, saveView } from "../src/lib/map-session.ts";
@@ -40,8 +40,8 @@ const dist = (p: PowerPlace) => haversine(C, p);
   check("a river is as near as its nearest bank, between two drawn points", near(dist(by("rio")), 800), true);
   check("a place with several lines uses the nearest one", near(dist(by("mata")), 500), true);
   check("opening hours kept, lines dropped", [by("cemiterio").hours, "lines" in by("cemiterio")], ["Mo-Su 07:00-17:00", false]);
-  check("a place without a name is told apart by its distance", [placeTitle({ kind: "mina", distanceMeters: 606 }), placeTitle({ kind: "mina" }), placeName({ kind: "mina" })], ["Mina de água · 606 m", "Mina de água", "Mina de água"]);
-  check("a named place keeps its name", placeTitle({ kind: "praia", name: "Praia X", distanceMeters: 10 }), "Praia X");
+  check("a place without a name uses its kind, and the district when it is known", [placeTitle({ kind: "mina" }), placeTitle({ kind: "mangue" }, "Guaratiba, Rio de Janeiro - RJ"), placeTitle({ kind: "mangue" }, "Rio de Janeiro - RJ"), placeTitle({ kind: "mangue" }, null)], ["Mina de água", "Mangue em Guaratiba", "Mangue", "Mangue"]);
+  check("a named place keeps its name", placeTitle({ kind: "praia", name: "Praia X" }, "Centro, Niterói - RJ"), "Praia X");
   check("counts per kind", [countKinds(r).rio, countKinds(r).mangue], [1, 0]);
 }
 {
@@ -75,6 +75,8 @@ check("pins are valid image addresses", PLACE_KINDS.every((k) => decodeURICompon
 }
 
 // --- files
+check("distances in pt-BR", [0, 708, 999.4, 999.7, 1000, 1130, 2500, 9999, 11600, 20000].map(formatDistance), ["0 m", "708 m", "999 m", "1 km", "1 km", "1,13 km", "2,5 km", "10 km", "11,6 km", "20 km"]);
+check("walking time is a floor, since the distance is a straight line", [708, 5200, 4800].map(formatWalkTime), ["a partir de ~9\u00a0min", "a partir de ~1h\u00a05min", "a partir de ~1h"]);
 check("files needed: one inside a square, four near a corner", [tilesFor({ lat: -22.5, lng: -43.5 }, 5000), tilesFor({ lat: -22.99, lng: -43.99 }, 5000).sort()],
   [["-44_-23"], ["-44_-23", "-44_-24", "-45_-23", "-45_-24"]]);
 {
