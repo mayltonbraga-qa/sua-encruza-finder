@@ -8,8 +8,8 @@ const SCALE = 10000;
 const KEEP = 8;
 
 type LatLng = { lat: number; lng: number };
-/** [id, index in PLACE_KINDS, name or 0, opening hours or 0, lines as x, y, dx, dy...] */
-export type TileRow = [number, number, string | 0, string | 0, number[][]];
+/** [id, index in PLACE_KINDS, name or 0, opening hours or 0, lines as x, y, dx, dy..., where it is (quarries without a name)] */
+export type TileRow = [number, number, string | 0, string | 0, number[][], string?];
 export interface TileFile {
   v: string;
   p: TileRow[];
@@ -29,7 +29,7 @@ export function tilesFor(center: LatLng, radiusMeters: number): string[] {
 
 export function readTile(name: string, file: TileFile): StoredPlace[] {
   const [x0, y0] = name.split("_").map((v) => Number(v) * TILE_DEG);
-  return file.p.flatMap(([id, kindIndex, title, hours, rows]): StoredPlace[] => {
+  return file.p.flatMap(([id, kindIndex, title, hours, rows, near]): StoredPlace[] => {
     const kind = PLACE_KINDS[kindIndex];
     if (!kind) return [];
     const lines = rows.map((row) => {
@@ -43,7 +43,7 @@ export function readTile(name: string, file: TileFile): StoredPlace[] {
       }
       return line;
     });
-    return [{ id, kind, ...(title && { name: title }), ...(hours && { hours }), lines }];
+    return [{ id, kind, ...(title && { name: title }), ...(hours && { hours }), ...(near && { near }), lines }];
   });
 }
 
