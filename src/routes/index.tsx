@@ -18,6 +18,7 @@ import { SHARE_IMAGE } from "@/lib/site";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findCrossings } from "@/lib/crossings.functions";
+import { crossingsFromCopy } from "@/lib/crossing-tiles";
 import { peekCrossingsLocal, saveCrossingsLocal } from "@/lib/crossings-local-cache";
 import { FINAL_LIMIT, within } from "@/lib/crossings-cache";
 import { alreadyShown, getMapSession, loadView, narrowShown, samePlace, sameResults, saveView, setMapSession, type MapMode, type ShownResults } from "@/lib/map-session";
@@ -80,6 +81,8 @@ const DEFAULT_RADIUS = 1000;
 const ANSWER_LIMIT_MS = 13000;
 /** Pause before the one automatic new try. */
 const RETRY_DELAY_MS = 500;
+/** Our own copy of the region is a file of this site: past this wait, ask the server instead. */
+const COPY_LIMIT_MS = 4000;
 const SAVED_DATA = "Mostrando dados salvos desta região. Não foi possível atualizá-los agora.";
 const NO_CROSSINGS: Crossing[] = [];
 const NO_PLACES: PowerPlace[] = [];
@@ -329,11 +332,20 @@ function HomePage() {
       setSelected(null);
     }
 
-    // Only our server asks Overpass: it has the shared cache and keeps the person's IP away from it.
+    // Regions without our own copy: only our server asks Overpass. It has the shared cache
+    // and keeps the person's IP away from the public servers.
     const ask = () => find({ data: { lat: point.lat, lng: point.lng, radius: wanted } }).catch(
       (e: unknown) => ({ ok: false as const, reason: e instanceof Error ? e.message : "servidor indisponível" }),
     );
     const answer = (async () => {
+      const copy = await within(crossingsFromCopy(point, wanted), COPY_LIMIT_MS).catch((e: unknown) => {
+        console.warn("[crossings] cópia da região indisponível:", e);
+        return null;
+      });
+      if (copy) {
+        if (copy.length > 0) void saveCrossingsLocal(point, wanted, copy);
+        return { crossings: copy, stale: false };
+      }
       let r = await ask();
       if (!r.ok && isLatest()) {
         // The public servers often refuse one request and accept the next one.

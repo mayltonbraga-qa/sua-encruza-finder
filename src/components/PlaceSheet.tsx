@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Button } from "@/components/ui/button";
 import { reverseGeocode } from "@/lib/geocode.functions";
 import { crossingTitle, formatDistance, formatWalkTime, TRAFFIC_LABEL, TYPE_LABEL, type Traffic } from "@/lib/crossings";
-import { ACCESS_NOTE, CEMETERY_NOTICE, cemeteryCare, isPlace, placeName, PLACE_INFO, placeTitle, type Spot } from "@/lib/places";
+import { ACCESS_NOTE, CEMETERY_NOTICE, cemeteryCare, isPlace, placeName, PLACE_INFO, placeTitle, QUARRY_NOTICE, QUARRY_UNKNOWN, type Spot } from "@/lib/places";
 import { PlaceIcon, placeColor } from "@/components/PlaceIcon";
 import { supabase } from "@/integrations/supabase/client";
 import { RatingSection } from "@/components/RatingSection";
@@ -102,6 +102,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
   // Saved and shared without the district: the address goes along with it.
   const plainTitle = place ? placeName(place) : title;
   const cemetery = place?.kind === "cemiterio";
+  const quarry = place?.kind === "pedreira";
   const walkable = !place || crossing.distanceMeters == null || crossing.distanceMeters <= WALK_MAX_M;
   const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${crossing.lat},${crossing.lng}${walkable ? "&travelmode=walking" : ""}`;
 
@@ -243,6 +244,11 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
         {cemetery && (
           <p role="note" className="mx-5 mt-4 rounded-lg border border-border bg-secondary/60 p-3 text-sm">{CEMETERY_NOTICE}</p>
         )}
+        {quarry && (
+          <p role="note" className="mx-5 mt-4 rounded-lg border border-border bg-secondary/60 p-3 text-sm">
+            {QUARRY_NOTICE}{!place?.name && ` ${QUARRY_UNKNOWN}`}
+          </p>
+        )}
 
         <div className="px-5 mt-3 grid grid-cols-3 gap-2" aria-label={place ? "Ações do lugar" : "Ações da encruzilhada"}>
           <a href={routeUrl} target="_blank" rel="noopener noreferrer" className="min-w-0" aria-label="Abrir rota no Google Maps" title="Abrir rota no Google Maps"
@@ -270,7 +276,7 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
           <div className="px-5 mt-4">
             <h3 className="font-display text-lg text-gold">{cemetery ? "Antes de ir ao cemitério" : "Cuidados no local"}</h3>
             <ul className="mt-1.5 list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-              {(cemetery ? cemeteryCare(place?.hours) : [...info.care, ACCESS_NOTE]).map((c) => <li key={c}>{c}</li>)}
+              {(cemetery ? cemeteryCare(place?.hours) : quarry ? info.care : [...info.care, ACCESS_NOTE]).map((c) => <li key={c}>{c}</li>)}
             </ul>
           </div>
         )}

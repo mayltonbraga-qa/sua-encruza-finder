@@ -13,6 +13,7 @@ import { makeTapGuard } from "@/lib/tap-guard";
 import { toastRemoved } from "@/lib/undo-toast";
 import { restoreFavorite } from "@/lib/favorite-restore";
 import { favoriteCrossing, favoritePlace } from "@/lib/favorite-crossing";
+import { crossingsFromCopy } from "@/lib/crossing-tiles";
 import { findCrossings } from "@/lib/crossings.functions";
 import { Trash2, Navigation, Heart, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
@@ -67,10 +68,17 @@ function FavoritesPage() {
   useEffect(() => {
     if (!selected || selected.osm_node_id == null || isPlaceKind(selected.crossing_type)) return;
     let cancelled = false;
-    find({ data: { lat: selected.latitude, lng: selected.longitude, radius: 500 } })
-      .then((result) => {
-        if (!cancelled && result.ok) setCrossing(favoriteCrossing(selected, result.crossings));
-      })
+    const point = { lat: selected.latitude, lng: selected.longitude };
+    (async () => {
+      const copy = await crossingsFromCopy(point, 500).catch(() => null);
+      if (cancelled) return;
+      if (copy?.some((c) => c.id === selected.osm_node_id)) {
+        setCrossing(favoriteCrossing(selected, copy));
+        return;
+      }
+      const result = await find({ data: { ...point, radius: 500 } });
+      if (!cancelled && result.ok) setCrossing(favoriteCrossing(selected, result.crossings));
+    })()
       .catch(() => { /* The saved place remains usable when the map provider fails. */ });
     return () => { cancelled = true; };
   }, [selected, find]);

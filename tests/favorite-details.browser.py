@@ -24,6 +24,8 @@ async def main():
    await context.route('**/rest/v1/favorites*',favorites)
    await context.route('**/rest/v1/ratings*',ratings)
    await context.route('**/rest/v1/rpc/get_public_ratings',lambda r:r.fulfill(status=200,content_type='application/json',body='[]'))
+   # No copy of the region here: the answers come from the simulated server.
+   await context.route('**/crossings/*.json', lambda r: r.abort())
    await context.route('**/_serverFn/**',rpc)
    await context.route('https://maps.googleapis.com/**',lambda r:r.abort())
    page=await context.new_page(); errors=[]

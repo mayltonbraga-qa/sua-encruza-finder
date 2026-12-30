@@ -96,6 +96,8 @@ async def new_page(browser, backend, logged=False, **opts):
     await context.route('https://fonts.googleapis.com/**', lambda r: r.abort())
     await context.route('https://www.google.com/**', lambda r: r.fulfill(status=200, content_type='text/html', body=''))
     await context.route('**/api/interpreter', lambda r: r.fulfill(status=503, body='x'))
+    # No copy of the region here: the answers come from the simulated server.
+    await context.route('**/crossings/*.json', lambda r: r.abort())
     await context.route('**/_serverFn/**', backend.rpc)
     await context.route(DB + '/**', backend.database)
     page = await context.new_page()
