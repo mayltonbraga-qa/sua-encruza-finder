@@ -1,5 +1,5 @@
-Sua Encruza v1.11.5
-Data: 2026-12-29
-Alterações desde o começo: 121 (68 defeitos corrigidos, 20 novos, 33 melhorias)
+Sua Encruza v1.11.6
+Data: 2026-12-30
+Alterações desde o começo: 125 (71 defeitos corrigidos, 20 novos, 34 melhorias)
 Pendências conhecidas: 7
 Detalhes: CHANGELOG.md
