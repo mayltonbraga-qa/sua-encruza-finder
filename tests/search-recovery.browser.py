@@ -59,6 +59,9 @@ async def main():
     await page.get_by_label('Buscar endereço ou bairro',exact=True).fill('Mais um lugar')
     state['moved']=True
     await page.get_by_role('button',name='Buscar',exact=True).click()
+    for _ in range(50):  # the last results stay until the new place is found
+     if state['calls']==2: break
+     await page.wait_for_timeout(100)
     await expect(item).to_be_visible()
     await expect(page.get_by_text(ERROR,exact=True)).to_have_count(0)
     assert state['calls']==2,state
