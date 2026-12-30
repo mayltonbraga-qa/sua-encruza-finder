@@ -3,7 +3,7 @@ import { haversine, type Crossing } from "./crossings";
 // "Pontos de força": places of nature and cemeteries, from OpenStreetMap. Pure TypeScript, no DOM.
 // The data is a copy kept in public/places (see place-tiles.ts): the public map servers are too slow for it.
 
-export const PLACE_KINDS = ["cachoeira", "praia", "mina", "mata", "lago", "rio", "mangue", "cemiterio"] as const;
+export const PLACE_KINDS = ["cachoeira", "praia", "mina", "mata", "lago", "rio", "mangue", "cemiterio", "pedreira"] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 
 export interface PowerPlace {
@@ -47,6 +47,12 @@ export const PLACE_INFO: Record<PlaceKind, KindInfo> = {
   rio: { label: "Rio", plural: "Rios próximos", none: "Nenhum rio com nome registrado", color: "#1E40AF", colorDark: "#8FAEFF", orixa: "Oxum", care: [TAKE_BACK, OUT_OF_WATER] },
   mangue: { label: "Mangue", plural: "Mangues próximos", none: "Nenhum mangue registrado", color: "#4D7C0F", colorDark: "#A5CC5B", orixa: "Nanã", care: [TAKE_BACK, "Não corte nem pise nas raízes."] },
   cemiterio: { label: "Cemitério", plural: "Cemitérios próximos", none: "Nenhum cemitério registrado", color: "#44403C", colorDark: "#D6D0CA", orixa: "Omolu e Obaluaê", care: [] },
+  pedreira: { label: "Pedreira", plural: "Pedreiras próximas", none: "Nenhuma pedreira registrada", color: "#7C4A2D", colorDark: "#D9A283", orixa: "Xangô", care: [
+    "Não chegue perto da beira nem da base do paredão: pedras podem cair.",
+    "Havendo cerca, máquinas ou aviso de detonação, não entre.",
+    "Não entre na água acumulada: pode ser funda e ter pedras escondidas.",
+    TAKE_BACK, "Não deixe vela acesa, principalmente perto do mato seco.",
+  ] },
 };
 
 /** Name used where the distance would soon be wrong: favorites, sharing. */
@@ -76,6 +82,10 @@ export function formatHours(raw: string | undefined): string | null {
 
 /** Showing a cemetery on the map is not a permission: this text says so before the route button. */
 export const CEMETERY_NOTICE = "O app só mostra onde o cemitério fica. Isso não quer dizer que oferendas sejam permitidas nele.";
+
+/** Shown before the route button too: many quarries are working ones, and most are private. */
+export const QUARRY_NOTICE = "Pode ser uma pedreira em atividade ou área particular. O app só mostra onde ela fica: entre apenas com autorização.";
+export const QUARRY_UNKNOWN = "O mapa não traz o nome deste lugar e pode ser outro tipo de escavação. Confira antes de ir.";
 
 export function cemeteryCare(hours?: string): string[] {
   const open = formatHours(hours);
@@ -130,7 +140,7 @@ export function nearestPoint(lines: LatLng[][], from: LatLng): LatLng | null {
 
 /** Pieces of the same place, by kind: the same name this close is one place drawn in parts. */
 const SAME_NAME_M = 1000;
-const SAME_UNNAMED_M: Partial<Record<PlaceKind, number>> = { mangue: 1000, cemiterio: 100, mina: 20, cachoeira: 20 };
+const SAME_UNNAMED_M: Partial<Record<PlaceKind, number>> = { mangue: 1000, pedreira: 300, cemiterio: 100, mina: 20, cachoeira: 20 };
 
 const nameKey = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 

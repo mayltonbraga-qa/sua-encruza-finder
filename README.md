@@ -19,7 +19,7 @@ Praticantes de Umbanda, Quimbanda, Candomblé e outras tradições espiritualist
 - **Mapa interativo** — marcadores para cada encruzilhada, com distância, tempo estimado de chegada e rota no Google Maps
 - **Filtros** — por tipo de cruzamento (em cruz, em T ou isolado) e por distância (até 500 m, 1 km ou 5 km), incluindo apenas locais com pouca movimentação
 - **Cópia própria das ruas** — nas regiões com mais ruas do Brasil, as encruzilhadas vêm de `public/crossings`, sem depender dos servidores públicos do OpenStreetMap; atualize com `python3 scripts/build-crossings.py`. As outras regiões usam a busca ao vivo
-- **Pontos de força** — cachoeiras, praias, minas de água, matas, lagos, rios, mangues e cemitérios em até 5, 10 ou 20 km (Brasil; dados do OpenStreetMap guardados em `public/places`, atualizados com `python3 scripts/build-places.py`)
+- **Pontos de força** — cachoeiras, praias, minas de água, matas, lagos, rios, mangues, cemitérios e pedreiras em até 5, 10 ou 20 km (Brasil; dados do OpenStreetMap guardados em `public/places`, atualizados com `python3 scripts/build-places.py`)
 - **Detalhes do local** — endereço, tipo de cruzamento, distância, Street View e botão "Abrir Rota"
 - **Avaliação dos locais** — os usuários avaliam e comentam as encruzilhadas
 - **Favoritos** — salve seus locais e monte sua lista pessoal

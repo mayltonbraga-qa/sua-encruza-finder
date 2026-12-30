@@ -18,7 +18,7 @@ PLACES = [
     (4, 'cachoeira', 'Cachoeira dos Primatas', 991, {}), (5, 'cachoeira', None, 1622, {}), (W + 6, 'praia', 'Praia do Leblon', 2334, {}),
     (W + 7, 'cemiterio', 'Cemitério de São João Batista', 3371, {'hours': 'Mo-Su 07:00-17:00'}), (8, 'cachoeira', 'Cachoeira Longe', 9000, {}),
 ]
-KINDS = ['cachoeira', 'praia', 'mina', 'mata', 'lago', 'rio', 'mangue', 'cemiterio']
+KINDS = ['cachoeira', 'praia', 'mina', 'mata', 'lago', 'rio', 'mangue', 'cemiterio', 'pedreira']
 # the file of the square -44,-23 to -43,-22, as scripts/build-places.py writes it. It rounds to about 11 m.
 TILE = json.dumps({'v': 'x', 'p': [[i, KINDS.index(k), n or 0, x.get('hours', 0), [[7770, round((-22.966 + d / 111195 + 23) * 10000)]]] for i, k, n, d, x in PLACES]})
 FAKE_MAPS = '''

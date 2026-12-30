@@ -124,11 +124,17 @@ let bad = 0;
 const ids = new Set<number>();
 const wrong: string[] = [];
 const nameless: string[] = [];
+const wrongQuarry: string[] = [];
+let quarries = 0;
 for (const f of files) {
   const data = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")) as TileFile;
   for (const [id, kind, name, , lines] of data.p) {
     if (name && /sem nome/i.test(name)) nameless.push(name);
     if (name && (/fountain|piscina|condom[ií]nio|playgroun/i.test(name) && ["lago", "praia", "mata"].includes(PLACE_KINDS[kind]) || (/^lagoa/i.test(name) && PLACE_KINDS[kind] === "rio") || (/^jardim \d+$/i.test(name) && PLACE_KINDS[kind] === "cemiterio"))) wrong.push(name);
+    if (PLACE_KINDS[kind] === "pedreira") {
+      quarries++;
+      if (name && /garimpo|areia|areeira|britagem|britador|minera[cç]|\bgold\b/i.test(name)) wrongQuarry.push(name);
+    }
     rows++;
     ids.add(id);
     if (!Number.isSafeInteger(id) || !PLACE_KINDS[kind] || lines.length === 0 || lines.some((l) => l.length < 2 || l.length % 2 || l.some((n) => !Number.isInteger(n)))) bad++;
@@ -136,6 +142,8 @@ for (const f of files) {
 }
 check("shipped data: no place is called \"sem nome\"", nameless, []);
 check("shipped data: no pools, fountains, parts of a cemetery or lakes called rivers", wrong.slice(0, 10), []);
+check("shipped data: no gold digging, sand pits or crushing plants called quarries", wrongQuarry.slice(0, 10), []);
+check("shipped data: quarries are there", quarries > 2000, true);
 check("shipped data: enough places, none malformed", [files.length > 500, ids.size > 100_000, rows > 100_000, bad], [true, true, true, 0]);
 
 (async () => {

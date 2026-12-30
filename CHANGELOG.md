@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.12.0** (2026-12-30). Versão em produção.
+**Versão atual: v1.13.0** (2026-12-30). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.12.0)
+## Totais desde o começo (v0.1.0 → v1.13.0)
 
-- **129 alterações**: 73 defeitos corrigidos, 21 funcionalidades novas, 35 melhorias.
+- **130 alterações**: 73 defeitos corrigidos, 22 funcionalidades novas, 35 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -41,7 +41,12 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.11.6 | 2026-12-30 | 3 | 0 | 1 | 4 |
 | 1.11.7 | 2026-12-30 | 2 | 0 | 1 | 3 |
 | 1.12.0 | 2026-12-30 | 0 | 1 | 0 | 1 |
+| 1.13.0 | 2026-12-30 | 0 | 1 | 0 | 1 |
 | **Total** | | **68** | **20** | **33** | **121** |
+
+## v1.13.0 — 2026-12-30 — Pedreiras
+
+- [Novo] Pontos de força ganhou o filtro Pedreira, com ícone próprio, a ligação com Xangô e um aviso de acesso e segurança antes do botão de rota
 
 ## v1.12.0 — 2026-12-30 — Cópia própria das encruzilhadas
 
