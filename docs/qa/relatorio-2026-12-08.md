@@ -4,7 +4,7 @@
 **Data do teste:** 08/12/2026
 **Testador:** Luke (Muse) — teste exploratório via navegador
 **Escopo:** busca por localidades em Mogi Guaçu, SP; navegação por mapa, lista e detalhes; cadastro e login; publicação de comentário/avaliação; Favoritar e Compartilhar; layout mobile (~500 px).
-**Dados usados:** apenas dados de teste. Conta descartável criada para o teste: usuário "Caminhante", e-mail qa.teste.20261208@mailinator.com. Nenhum dado real/pessoal foi utilizado.
+**Dados usados:** apenas dados de teste. Conta descartável criada para o teste: usuário "Caminhante", com e-mail descartável. Nenhum dado real/pessoal foi utilizado.
 
 ## Resumo executivo
 
@@ -81,7 +81,7 @@ Busca realizada por "Mogi Guaçu, SP". Todas as ruas abaixo foram confirmadas co
 
 ### QA-08 — BAIXA — Layout mobile: selo "Edit with Lovable" sobrepõe conteúdo
 
-- **Descrição:** em janela de ~500 px de largura, o selo "Edit with Lovable" sobrepõe as estrelas de avaliação e parte da navegação inferior. No perfil, o e-mail aparece truncado ("qa.teste...@mailinator.c...").
+- **Descrição:** em janela de ~500 px de largura, o selo "Edit with Lovable" sobrepõe as estrelas de avaliação e parte da navegação inferior. No perfil, o e-mail aparece truncado.
 - **Impacto:** conteúdo importante fica escondido ou ilegível no celular.
 - **Esperado:** o selo não cobre elementos interativos; o e-mail é exibido por completo ou com quebra adequada.
 
@@ -93,7 +93,7 @@ Busca realizada por "Mogi Guaçu, SP". Todas as ruas abaixo foram confirmadas co
 
 ## Observações
 
-- O cadastro bloqueia e-mails de exemplo: qa.teste.20261208@example.com foi rejeitado com "Não use emails de exemplo como example.com. Use um email válido." — validação correta; o teste precisou de um e-mail descartável real (Mailinator).
+- O cadastro bloqueia e-mails de exemplo: um endereço @example.com foi rejeitado com "Não use emails de exemplo como example.com. Use um email válido." — validação correta; o teste precisou de um e-mail descartável real (Mailinator).
 - O mapa é Google Maps com Street View.
 - Limitações do teste: não foram testados envio de novas localidades, edição/exclusão de avaliações, recuperação de senha, nem o comportamento com a conta em outros navegadores.
 
