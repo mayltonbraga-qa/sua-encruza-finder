@@ -23,7 +23,7 @@ import pyarrow.dataset as ds
 import pyarrow.fs as fs
 import shapely
 
-KINDS = ["cachoeira", "praia", "mina", "mata", "lago", "rio", "mangue", "cemiterio"]
+KINDS = ["cachoeira", "praia", "mina", "mata", "lago", "rio", "mangue", "cemiterio", "pedreira"]
 TILE = 1
 SCALE = 10000  # ~11 m
 SIMPLIFY = 0.0006  # ~65 m
@@ -38,6 +38,7 @@ NOT_A_LAKE = {"river", "canal", "stream", "stream_pool", "reservoir", "basin", "
 WRONG_NAME = {
     "praia": r"^(parquinho|quadra|campo|rua|areia|volei|cachoeira|vegetacao)\b|^[a-z]\d+$|playgroun|piscina|condominio|residencial|parque aquatico|descanso",
     "mina": r"^(chafariz|praca|monumento)\b",
+    "pedreira": r"\bmina\b|minera|garimpo|britador|britagem",  # working plants and other ores
     "cemiterio": r"^(jardim|quadra|setor|bloco|ala|lote|ps) ?\d+$|mortuari|velorio|\bfeira\b",
     "mata": r"^(plantio|plantac|laranja|(re)?florestamento|canteiro|jardim|jardins|praca|terreno|companhia|quartel|centro de instru|lab_|uc-|fazenda|sitio|"
             r"chacara|sistema|mato$|matos$)|eucal|pinus|silvicultur|manejada|agroflorest|area verde|condominio|residencia|campus|universidade|clube|servidao",
@@ -45,13 +46,17 @@ WRONG_NAME = {
             r"aquatic|aquario|esgoto|pluvia|tratamento|estabiliza|decanta|residuo|efluente|carcinicultura|piscicultura|reservatorio|sabesp|captac|estacao|jazida",
     "rio": r"^rua\b|canaleta|esgoto|drenagem|escoamento|aducao|extravasor",
 }
-# Woods and lakes are drawn for any plot or tank: the name must also say that it is one.
+# Woods, lakes and quarries are drawn for any plot, tank or pit: a name must also say that it is one.
 RIGHT_NAME = {
+    "pedreira": r"\bpedreiras?\b|\bpedras?\b|\bgranitos?\b|\bardosia\b|\bbasalto\b",
     "mata": r"\b(mata|matas|matinha|floresta|florestal|bosque|bosques|parque|reserva|ilha|ilhas|serra|serrinha|morro|morros|monte|pico|caatinga|cerrado|capao|"
             r"horto|refugio|rppn|ecologica|app|restinga|selva|vegetacao|ambiental|preservacao|monumento natural|terra indigena|bambu|bambuzal|carnaubal)\b",
     "lago": r"lago|logoa|lgoa|lagu|ac+ud|\brepresa|\bbarrage|\bpoco|\bpocao|\bnascente|\bbaia|\bmeandro|\bbrejo|\bvarzea|\bbanhado|\bcacimba|\bolho d|\bagua",
 }
-NO_NAME = {"cachoeira", "cascata", "mangue", "manguezal", "cemiterio", "cementerio", "nascente", "nascente de agua", "agua", "fonte", "sem nome"}
+NO_NAME = {"cachoeira", "cascata", "mangue", "manguezal", "cemiterio", "cementerio", "nascente", "nascente de agua", "agua", "fonte", "sem nome", "pedreira"}
+# "Quarry" in OpenStreetMap is any open pit: what is said to be another ore, sand, clay or borrowed earth is left out.
+STONE = r"stone|rock|granit|aggregate|brita|slate|basa|marble|gneiss"
+NOT_STONE = r"garimp|emprest|\bgold\b|ouro|arei|barr[eo]|argila|\bsand\b|\bclay\b|saibr|cascalh|minera"
 RIVER_NAME = r"(rio|ribeirao|corrego|riacho|arroio|igarape|canal|furo|parana)\b(?! de agua$)"
 LAKE_NAME = r"(lagoa|lago|lagoinha|laguna|acude|baia)\b"
 
@@ -78,7 +83,7 @@ def kind_of(t, name):
         kind = "lago"  # a river line drawn across a lake
     if name and kind in WRONG_NAME and re.search(WRONG_NAME[kind], said):
         return None
-    return None if kind in RIGHT_NAME and not re.search(RIGHT_NAME[kind], said) else kind
+    return None if name and kind in RIGHT_NAME and not re.search(RIGHT_NAME[kind], said) else kind
 
 
 def kind_by_tags(t, name):
@@ -90,6 +95,10 @@ def kind_by_tags(t, name):
         return None if t.get("cemetery") == "pet" or re.search(r"\b(animal|animais|pet|pets)\b", name, re.I) else "cemiterio"
     if t.get("wetland") == "mangrove":
         return "mangue"
+    if t.get("landuse") == "quarry" or (t.get("natural") in ("cliff", "bare_rock") and "pedreira" in plain(name)):
+        said = plain(" ".join(t.get(k, "") for k in ("note", "ref", "description", "operator")))
+        other = t.get("natural") in ("sand", "water") or "man_made" in t or re.search(NOT_STONE, said)
+        return None if other or not re.search(STONE, t.get("resource", "stone")) else "pedreira"
     if t.get("natural") == "spring":
         return "mina"
     if not name:
@@ -108,6 +117,11 @@ def kind_by_tags(t, name):
 def place_id(record):
     m = re.match(r"([nwr])(\d+)", record)
     return int(m[2]) + {"n": 0, "w": 10**14, "r": 2 * 10**14}[m[1]]
+
+
+def gold_country(g):
+    """In the Amazon a pit without a name or an ore is nearly always gold digging, not a stone quarry."""
+    return g.bounds[0] < -46 and g.bounds[1] > -14
 
 
 def lines_of(g):
@@ -142,6 +156,8 @@ def main():
     cols = ["names", "geometry", "source_tags", "sources"]
     jobs = [
         ("theme=base/type=land_use", box & cls.isin(["cemetery", "grave_yard"]), cols),
+        ("theme=base/type=land_use", box & (cls == "quarry"), cols),
+        ("theme=base/type=land", box & named & cls.isin(["cliff", "bare_rock"]), cols),
         ("theme=base/type=water", box & cls.isin(["waterfall", "spring"]), cols),
         ("theme=base/type=water", box & named & cls.isin(["river", "lake", "lagoon", "pond", "oxbow", "water"]), cols),
         ("theme=base/type=land", box & (field("subtype") == "wetland"), cols),
@@ -166,7 +182,7 @@ def main():
                 continue  # shown only with a real name
         pid = place_id(row["sources"][0]["record_id"])
         g = shapely.from_wkb(row["geometry"])
-        if not kind or pid in seen or not brazil.intersects(g):
+        if not kind or pid in seen or not brazil.intersects(g) or (kind == "pedreira" and not name and "resource" not in tags and gold_country(g)):
             continue
         seen.add(pid)
         count[kind] += 1
