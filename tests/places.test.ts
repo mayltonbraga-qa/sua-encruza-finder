@@ -4,7 +4,7 @@ import { formatDistance, formatWalkTime, haversine } from "../src/lib/crossings.
 import { favoriteCrossing, favoritePlace } from "../src/lib/favorite-crossing.ts";
 import { PLACE_ICONS, pinUrl } from "../src/lib/place-icons.ts";
 import {
-  cemeteryCare, countKinds, formatHours, isPlace, nearestPlaces, PLACE_INFO, PLACE_KINDS, placeTitle, type PlaceKind, type PowerPlace, type StoredPlace,
+  cemeteryCare, countKinds, directionsUrl, formatHours, isPlace, nearestPlaces, PLACE_INFO, PLACE_KINDS, placeTitle, type PlaceKind, type PowerPlace, type StoredPlace,
 } from "../src/lib/places.ts";
 import { groupPlaces, openGroup, SPLIT_ZOOM } from "../src/lib/place-clusters.ts";
 import { loadView, saveView } from "../src/lib/map-session.ts";
@@ -116,6 +116,17 @@ check("files needed: one inside a square, four near a corner", [tilesFor({ lat: 
   check("damaged storage is ignored", loadView(storage), null);
 }
 
+// --- quarries: favorites, list and route
+{
+  const saved = { osm_node_id: 7, crossing_type: "pedreira", latitude: -23, longitude: -46 };
+  check("a quarry saved without a name still has no name", favoritePlace({ ...saved, name: "Pedreira" })?.name, undefined);
+  check("a saved name stays", favoritePlace({ ...saved, name: "Pedreira Universo" })?.name, "Pedreira Universo");
+  const file: TileFile = { v: "x", p: [[7, PLACE_KINDS.indexOf("pedreira"), 0, 0, [[5000, 5000]], "4,5 km a oeste de Porto Belo"]] };
+  check("where it is comes with the place", nearestPlaces(readTile("-47_-24", file), { lat: -23.5, lng: -46.5 }, 5000)[0].near, "4,5 km a oeste de Porto Belo");
+  const to = { lat: -23, lng: -46 };
+  check("walking only when the person is known to be close", [directionsUrl(to, 800), directionsUrl(to, 9000), directionsUrl(to)].map((u) => u.includes("travelmode")), [true, false, false]);
+}
+
 // the real data shipped with the app
 const dir = path.resolve(import.meta.dirname, "../public/places");
 const files = fs.readdirSync(dir);
@@ -126,13 +137,18 @@ const wrong: string[] = [];
 const nameless: string[] = [];
 const wrongQuarry: string[] = [];
 let quarries = 0;
+let universo = false;
+let placeless = 0;
 for (const f of files) {
   const data = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")) as TileFile;
-  for (const [id, kind, name, , lines] of data.p) {
+  for (const [id, kind, name, , lines, near] of data.p) {
     if (name && /sem nome/i.test(name)) nameless.push(name);
     if (name && (/fountain|piscina|condom[ií]nio|playgroun/i.test(name) && ["lago", "praia", "mata"].includes(PLACE_KINDS[kind]) || (/^lagoa/i.test(name) && PLACE_KINDS[kind] === "rio") || (/^jardim \d+$/i.test(name) && PLACE_KINDS[kind] === "cemiterio"))) wrong.push(name);
     if (PLACE_KINDS[kind] === "pedreira") {
       quarries++;
+      if (id === 100_001_481_243_470 || (name && /\b(CDR|CTR|CGR|aterro|res[ií]duos?)\b/i.test(name))) wrongQuarry.push(name || "sem nome");
+      if (name === "Pedreira Universo") universo = true;
+      if (!name && !near) placeless++;
       if (name && /garimpo|areia|areeira|britagem|britador|minera[cç]|\bgold\b/i.test(name)) wrongQuarry.push(name);
     }
     rows++;
@@ -142,8 +158,9 @@ for (const f of files) {
 }
 check("shipped data: no place is called \"sem nome\"", nameless, []);
 check("shipped data: no pools, fountains, parts of a cemetery or lakes called rivers", wrong.slice(0, 10), []);
-check("shipped data: no gold digging, sand pits or crushing plants called quarries", wrongQuarry.slice(0, 10), []);
-check("shipped data: quarries are there", quarries > 2000, true);
+check("shipped data: no gold digging, sand pits or crushing plants or landfills called quarries", wrongQuarry.slice(0, 10), []);
+check("shipped data: quarries are there, with a real one that has no other mark", [quarries > 2000, universo], [true, true]);
+check("shipped data: almost every quarry without a name says where it is", placeless < quarries / 100, true);
 check("shipped data: enough places, none malformed", [files.length > 500, ids.size > 100_000, rows > 100_000, bad], [true, true, true, 0]);
 
 (async () => {

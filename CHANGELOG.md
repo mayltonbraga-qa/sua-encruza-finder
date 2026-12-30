@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.13.0** (2026-12-30). Versão em produção.
+**Versão atual: v1.13.1** (2026-12-30). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.13.0)
+## Totais desde o começo (v0.1.0 → v1.13.1)
 
-- **130 alterações**: 73 defeitos corrigidos, 22 funcionalidades novas, 35 melhorias.
+- **134 alterações**: 76 defeitos corrigidos, 22 funcionalidades novas, 36 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -42,7 +42,15 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.11.7 | 2026-12-30 | 2 | 0 | 1 | 3 |
 | 1.12.0 | 2026-12-30 | 0 | 1 | 0 | 1 |
 | 1.13.0 | 2026-12-30 | 0 | 1 | 0 | 1 |
+| 1.13.1 | 2026-12-30 | 3 | 0 | 1 | 4 |
 | **Total** | | **68** | **20** | **33** | **121** |
+
+## v1.13.1 — 2026-12-30 — Correções das pedreiras
+
+- [Defeito] Um aterro sanitário (CDR Pedreira) aparecia como pedreira; aterros e locais de resíduos agora ficam fora do filtro
+- [Defeito] Pedreira sem nome aberta pelos Favoritos perdia o aviso de que pode ser outro tipo de escavação
+- [Defeito] A rota era sempre a pé, até para lugares distantes; agora o modo a pé só é pedido quando o GPS mostra a pessoa a até 3 km, e nos outros casos o Google Maps escolhe
+- [Melhoria] Na lista, a pedreira sem nome diz onde fica, como "4,5 km a oeste de Porto Belo"
 
 ## v1.13.0 — 2026-12-30 — Pedreiras
 

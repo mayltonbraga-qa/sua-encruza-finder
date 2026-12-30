@@ -39,7 +39,7 @@ async def main():
     await expect(sheet.get_by_role('heading',name='Rua A × Rua B',exact=True)).to_be_visible()
     await expect(sheet.get_by_text('Médio',exact=True)).to_be_visible()
     await expect(sheet.get_by_text('Street View',exact=True)).to_be_visible()
-    await expect(sheet.get_by_role('link',name='Abrir rota no Google Maps',exact=True)).to_have_attribute('href','https://www.google.com/maps/dir/?api=1&destination=-22.36,-46.94&travelmode=walking')
+    await expect(sheet.get_by_role('link',name='Abrir rota no Google Maps',exact=True)).to_have_attribute('href','https://www.google.com/maps/dir/?api=1&destination=-22.36,-46.94')
     await sheet.get_by_text('Comentários (0)',exact=True).click()
     await expect(sheet.get_by_role('button',name='Enviar',exact=True)).to_be_visible()
     await sheet.get_by_role('radio',name='4 estrelas',exact=True).click()
