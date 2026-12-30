@@ -1,6 +1,6 @@
 # Roteiro de teste de usabilidade — Sua Encruza
 
-Versão do roteiro: para o app **v1.11.7** (confira no rodapé do site antes de começar).
+Versão do roteiro: para o app **v1.12.0** (confira no rodapé do site antes de começar).
 Endereço: https://suaencruza.lovable.app/
 
 ## 1. Para que serve
