@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PlaceBadge, PlaceIcon, placeColor } from "@/components/PlaceIcon";
 import { formatDistance, formatRadius } from "@/lib/crossings";
@@ -25,11 +25,21 @@ export function PlacesSection({ all, visible, kind, onKind, radius, onRadius, lo
   const counts = useMemo(() => countKinds(all), [all]);
   const [pageSize, setPageSize] = useState(PAGE);
   useEffect(() => setPageSize(PAGE), [kind, radius]);
+  const strip = useRef<HTMLDivElement>(null);
+  // the active filter can be off screen when the tab opens or the page reloads
+  useEffect(() => {
+    const box = strip.current;
+    const on = box?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!box || !on) return;
+    const b = box.getBoundingClientRect();
+    const c = on.getBoundingClientRect();
+    if (c.left < b.left || c.right > b.right) box.scrollLeft += c.left - b.left - (b.width - c.width) / 2;
+  }, [kind]);
   const chipClass = (on: boolean) => `${chip} ${on ? "bg-primary text-primary-foreground border-primary hover:bg-primary hover:text-primary-foreground" : "border-border"}`;
 
   return (
     <>
-      <div role="group" aria-label="Tipo de lugar" className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref={strip} role="group" aria-label="Tipo de lugar" className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <Button type="button" variant="outline" aria-pressed={kind === null} onClick={() => onKind(null)} className={chipClass(kind === null)}>
           Todos
         </Button>
@@ -72,10 +82,18 @@ export function PlacesSection({ all, visible, kind, onKind, radius, onRadius, lo
       )}
 
       {visible.length === 0 && !loading && !problem && (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          {kind ? PLACE_INFO[kind].none : "Nenhum lugar registrado"} em até {formatRadius(radius)}.{" "}
-          {radius < PLACE_RADII[PLACE_RADII.length - 1] ? "Aumente a distância para procurar mais longe." : "O mapa ainda não tem todos os lugares e cobre só o Brasil."}
-        </p>
+        <div className="py-8 text-center text-sm text-muted-foreground">
+          <p>
+            {kind ? PLACE_INFO[kind].none : "Nenhum lugar registrado"} em até {formatRadius(radius)}.{" "}
+            {radius < PLACE_RADII[PLACE_RADII.length - 1] ? "Aumente a distância para procurar mais longe." : "O mapa ainda não tem todos os lugares e cobre só o Brasil."}
+          </p>
+          {all.length > 0 && (
+            <>
+              <p className="mt-3 text-foreground">{all.length === 1 ? "Há 1 lugar de outro tipo" : `Há ${all.length} lugares de outros tipos`}</p>
+              <Button type="button" variant="outline" className="mt-2" onClick={() => onKind(null)}>Ver todos</Button>
+            </>
+          )}
+        </div>
       )}
 
       <ul aria-busy={loading} className="flex flex-col gap-2">

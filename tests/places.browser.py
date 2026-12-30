@@ -308,6 +308,33 @@ async def slow_map(browser):
     await context.close()
 
 
+async def hidden_filter(browser):
+    page = await new_page(browser, Backend())
+    button = lambda n: page.get_by_role('button', name=n, exact=True)
+    await button('Pontos de força').click()
+    await expect(page.get_by_text('7 lugares', exact=True)).to_be_visible()
+    await button('Mangue').click()
+    await expect(page.get_by_text('Há 7 lugares de outros tipos', exact=True)).to_be_visible()
+    await button('Encruzilhadas').click()
+    await button('Pontos de força').click()
+    await expect(button('Mangue')).to_be_in_viewport(ratio=1)
+    print('PASS the active filter is on screen when the tab opens again')
+    await page.reload()
+    await expect(button('Mangue')).to_have_attribute('aria-pressed', 'true')
+    await expect(button('Mangue')).to_be_in_viewport(ratio=1)
+    await expect(page.get_by_text('Há 7 lugares de outros tipos', exact=True)).to_be_visible()
+    await page.wait_for_timeout(300)
+    await page.screenshot(path=OUT / 'filtro-ativo.png', full_page=True)
+    print('PASS and after a reload')
+    await button('Ver todos').click()
+    await expect(page.get_by_text('7 lugares', exact=True)).to_be_visible()
+    await expect(button('Todos')).to_have_attribute('aria-pressed', 'true')
+    await expect(button('Todos')).to_be_in_viewport(ratio=1)
+    assert not page.problems, page.problems
+    print('PASS "Ver todos" clears the filter')
+    await page.context.close()
+
+
 async def failure(browser):
     b = Backend()
     b.fail = True
@@ -335,7 +362,7 @@ async def dark(browser):
 async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch()
-        await asyncio.gather(journey(browser), back_button(browser), origin(browser), slow_map(browser), failure(browser), dark(browser))
+        await asyncio.gather(journey(browser), back_button(browser), origin(browser), slow_map(browser), hidden_filter(browser), failure(browser), dark(browser))
         await browser.close()
     print('ALL PASSED')
 
