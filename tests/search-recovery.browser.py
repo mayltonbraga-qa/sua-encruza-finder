@@ -17,17 +17,19 @@ async def main():
    }""")
    # Isolate Google imagery: this check covers result/error state, not real map rendering.
    await context.route('https://maps.googleapis.com/**',lambda r:r.abort())
-   state={'mode':'success','calls':0}
+   state={'mode':'success','calls':0,'direct':0}
    crossing={'id':123456,'lat':-22.36,'lng':-46.94,'type':'t','degree':3,'streets':['Rua A','Rua B'],'distanceMeters':10}
    async def rpc(route):
     if route.request.method=='POST':
      state['calls']+=1
+     if state['mode']=='once': state['mode']='success';await route.fulfill(status=200,content_type='application/json',body=json.dumps({'result':{'ok':False,'reason':'HTTP 429'},'context':{}}));return
      value={'ok':False,'reason':'Overpass indisponível HTTP 429 runtime error licença'} if state['mode']=='failure' else {'ok':True,'crossings':[crossing],'source':'stale-cache' if state['mode']=='stale' else 'overpass'}
     else:
-     value={'lat':-22.37,'lng':-46.95,'formatted':'Outro lugar','municipality':{'city':'Mogi Guaçu','state':'SP','country':'BR'}}
+     value={'lat':-22.47 if state.get('moved') else -22.37,'lng':-46.95,'formatted':'Outro lugar','municipality':{'city':'Mogi Guaçu','state':'SP','country':'BR'}}
     await route.fulfill(status=200,content_type='application/json',body=json.dumps({'result':value,'context':{}}))
    await context.route('**/_serverFn/**',rpc)
-   await context.route('**/api/interpreter',lambda r:r.fulfill(status=503,body='unavailable'))
+   async def direct(r): state['direct']+=1;await r.fulfill(status=503,body='unavailable')
+   await context.route('**/api/interpreter',direct)
    page=await context.new_page();errors=[]
    page.on('pageerror',lambda e:errors.append(str(e)))
    try:
@@ -36,10 +38,11 @@ async def main():
     await expect(item).to_be_visible()
     await expect(page.get_by_role('status',name='Preparando o mapa',exact=True)).to_have_count(0)
     print('PASS initial result',width)
-    state['mode']='failure'
+    state['mode']='failure';state['calls']=0
     await page.get_by_label('Buscar endereço ou bairro',exact=True).fill('Outro lugar')
     await page.get_by_role('button',name='Buscar',exact=True).click()
     await expect(page.get_by_text(ERROR,exact=True)).to_be_visible()
+    assert state['calls']==2,state
     await expect(item).to_have_count(0)
     await expect(page.get_by_text('Ajuste os filtros ou amplie o raio para encontrar mais encruzilhadas.',exact=True)).to_have_count(0)
     await expect(page.get_by_text('Servidor:',exact=False)).to_have_count(0)
@@ -52,6 +55,14 @@ async def main():
     await expect(item).to_be_visible()
     await expect(page.get_by_text(ERROR,exact=True)).to_have_count(0)
     print('PASS retry restores result and clears error',width)
+    state['mode']='once';state['calls']=0
+    await page.get_by_label('Buscar endereço ou bairro',exact=True).fill('Mais um lugar')
+    state['moved']=True
+    await page.get_by_role('button',name='Buscar',exact=True).click()
+    await expect(item).to_be_visible()
+    await expect(page.get_by_text(ERROR,exact=True)).to_have_count(0)
+    assert state['calls']==2,state
+    print('PASS one failure is retried without bothering the person',width)
     # A saved server answer must be identified as such, rather than silently fresh.
     state['mode']='stale'
     await page.reload(wait_until='domcontentloaded')
@@ -61,6 +72,7 @@ async def main():
     await expect(page.get_by_role('button',name='Tentar novamente',exact=True)).to_be_enabled()
     await page.screenshot(path=str(ROOT/f'stale-{width}.png'))
     assert not errors,errors
+    assert state['direct']==0,state
     print('PASS cached result is explicitly labeled',width)
    except Exception:
     print(await page.locator('body').aria_snapshot())
