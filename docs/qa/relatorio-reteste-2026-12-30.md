@@ -1,6 +1,6 @@
 # Reteste do Sua Encruza v1.11.7
 
-30 de dez. de 2026 · @Maylton
+30 de dez. de 2026
 
 Os 10 testes passaram, com ressalvas nos testes 8 e 10. A nota geral é 4 de 5: tudo funciona, mas uma das três buscas de encruzilhadas só deu certo na segunda tentativa.
 

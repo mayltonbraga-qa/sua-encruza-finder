@@ -11,11 +11,13 @@ Os relatórios ficam versionados junto com o código, para que cada defeito poss
 | 08/12/2026 | Busca em Mogi Guaçu, SP; cadastro/login; comentário/avaliação; Favoritar e Compartilhar; mobile (~500 px) | **Não liberar sem corrigir o QA-01** (endereço inconsistente) |
 | 08/12/2026 | Reteste v0.9.0: QA-01 a QA-09; teste de mapa e Google Maps; busca pelos 3 endereços | **Não liberar** — QA-04 continua; novos N1, N2 e N3 (médios) |
 | 10/12/2026 | Usabilidade/UX sem login: rótulos, navegação, busca, filtros, mapa, abas; desktop e viewport estreita (~655 px) | **Corrigir os 3 altos (U1–U3)** — Filtros desconfigura o mapa, busca falha deixando resultado velho, primeira busca 30–40 s sem progresso |
+| 13/12/2026 | Exploratório v1.10.1, visitante e conectado: busca, mapa, detalhe, favoritos e login; desktop e celular emulado | **Cobertura parcial, sem aprovação geral** — 4 achados (EX-01 a EX-04); mapa e Street View não validados |
 | 30/12/2026 | Reteste v1.11.7, logado: filtros, distâncias, busca de encruzilhadas, mapa, favoritos, privacidade; telas de 390 e 320 px simuladas | **10 de 10 testes passaram**, com ressalvas nos testes 8 e 10; nota 4 de 5 |
 
 - Relatório completo: [relatorio-2026-12-08.md](./relatorio-2026-12-08.md)
 - Reteste completo: [relatorio-reteste-2026-12-08.md](./relatorio-reteste-2026-12-08.md)
 - Usabilidade/UX completa: [relatorio-usabilidade-2026-12-10.md](./relatorio-usabilidade-2026-12-10.md)
+- Exploratório completo: [relatorio-exploratorio-2026-12-13.md](./relatorio-exploratorio-2026-12-13.md)
 - Reteste v1.11.7 completo: [relatorio-reteste-2026-12-30.md](./relatorio-reteste-2026-12-30.md)
 
 ## Defeitos (resumo)
@@ -95,4 +97,6 @@ Textos prontos para as Issues dos novos defeitos: [issues-usabilidade-2026-12-10
 
 ## Evidências
 
-Prints e registros do teste ficam em [`evidencias/`](./evidencias/).
+As evidências estão descritas em cada relatório. Não há prints guardados nesta pasta.
+
+Este repositório é público: não inclua e-mails, nomes ou outros dados pessoais nos relatórios.

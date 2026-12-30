@@ -5,7 +5,7 @@
 **Data do reteste:** 08/12/2026, 13h37–13h57
 **Testador:** Luke (Muse) — reteste via navegador
 **Escopo:** reteste dos 9 defeitos do relatório de 08/12/2026 (QA-01 a QA-09); teste de mapa com clique em marcador e abertura no Google Maps; busca pelos 3 endereços de Mogi Guaçu, SP; Favoritar e Compartilhar; layout mobile (~500 px).
-**Dados usados:** login feito com a conta Google pessoal do usuário (mayltonbraga@gmail.com), autorizada por ele durante o teste. Comentário de teste publicado com essa conta: 5 estrelas, texto exato *"Teste QA - comentário de teste, pode ignorar"*. A conta de teste "Caminhante" (qa.teste.20261208@mailinator.com) não foi usada neste reteste.
+**Dados usados:** login feito com a conta Google pessoal do usuário, autorizada por ele durante o teste. Comentário de teste publicado com essa conta: 5 estrelas, texto exato *"Teste QA - comentário de teste, pode ignorar"*. A conta de teste "Caminhante" não foi usada neste reteste.
 
 ## Resumo executivo
 
@@ -40,7 +40,7 @@ As correções principais funcionam: avaliar com usuário logado, Street View, b
 
 ### QA-03 — MÉDIA — Pós-cadastro confuso — PARCIALMENTE CORRIGIDO
 
-- **O que melhorou:** login com Google entrou sem erro de "Email not confirmed"; o Perfil mostra nome "Màylton Bragà", e-mail e botão "Sair", com histórico de buscas.
+- **O que melhorou:** login com Google entrou sem erro de "Email not confirmed"; o Perfil mostra nome, e-mail e botão "Sair", com histórico de buscas.
 - **O que resta:** persiste um flash breve de "Bem-vindo / Entrar ou cadastrar" enquanto a sessão carrega (visto 2 vezes). O fluxo de cadastro por e-mail/confirmação não foi retestado (não foi criada conta nova).
 
 ### QA-04 — MÉDIA — Duplicatas na lista de resultados — CONTINUA
@@ -82,7 +82,7 @@ As correções principais funcionam: avaliar com usuário logado, Street View, b
 - "Rua Ângelo Bombo, 1105": o mapa centralizou na R. Ângelo Bombo (o geocodificador retornou a rua sem o número; cruzamento mais próximo a 55 m).
 - "Av. Marechal Castelo Branco, 1210": cruzamento mais próximo a 18 m ("Av. Marechal Castelo Branco × Av. Nove de Abril +1").
 - "R. Henrique Coppi, 125": resolvido a 20 m do cruzamento Ângelo Bombo × Henrique Coppi (ver N2 sobre o atraso na atualização da lista).
-- Favoritar e Compartilhar funcionam com e sem login ("Salvo nos favoritos", "Link copiado"); o favorito salvo com a conta Google aparece na aba Favoritos (junto a um favorito pré-existente do usuário em Itaim Bibi, São Paulo).
+- Favoritar e Compartilhar funcionam com e sem login ("Salvo nos favoritos", "Link copiado"); o favorito salvo com a conta Google aparece na aba Favoritos (junto a um favorito pré-existente do usuário).
 
 ## Novos defeitos encontrados
 
