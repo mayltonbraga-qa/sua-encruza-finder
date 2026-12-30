@@ -105,8 +105,7 @@ export function PlacesSection({ all, visible, kind, onKind, radius, onRadius, lo
                 <div className="truncate text-sm font-medium">{placeTitle(p)}</div>
                 {p.name && <div className="truncate text-xs text-muted-foreground">{PLACE_INFO[p.kind].label}</div>}
               </div>
-              {/* a place without a name already has the distance in its title */}
-              {p.name && p.distanceMeters != null && <div className="font-display text-sm text-gold">{formatDistance(p.distanceMeters)}</div>}
+              {p.distanceMeters != null && <div className="font-display text-sm text-gold">{formatDistance(p.distanceMeters)}</div>}
             </button>
           </li>
         ))}

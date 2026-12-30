@@ -98,8 +98,8 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
   const place = isPlace(crossing) ? crossing : null;
   const junction = isPlace(crossing) ? null : crossing;
   const info = place && PLACE_INFO[place.kind];
-  const title = isPlace(crossing) ? placeTitle(crossing) : crossingTitle(crossing);
-  // Saved and shared without the distance, which is only true here and now.
+  const title = isPlace(crossing) ? placeTitle(crossing, area) : crossingTitle(crossing);
+  // Saved and shared without the district: the address goes along with it.
   const plainTitle = place ? placeName(place) : title;
   const cemetery = place?.kind === "cemiterio";
   const walkable = !place || crossing.distanceMeters == null || crossing.distanceMeters <= WALK_MAX_M;

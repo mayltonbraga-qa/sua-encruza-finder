@@ -99,9 +99,9 @@ async def journey(browser):
     print('PASS touching a circle comes closer and shows its places')
     text = await page.locator('section', has=button('Pontos de força')).inner_text()
     assert 'sem nome' not in text.lower(), text
-    await expect(page.get_by_role('button', name='Mina de água · 600 m')).to_be_visible()
+    await expect(page.get_by_role('button', name='Mina de água 600 m')).to_be_visible()
     assert text.count('600 m') == 1, text
-    print('PASS a place without a name has an automatic one, and the distance is not repeated')
+    print('PASS a place without a name has its kind as title and the distance on the right')
     await page.wait_for_timeout(300)
     await page.screenshot(path=OUT / 'todos.png', full_page=True)
 
