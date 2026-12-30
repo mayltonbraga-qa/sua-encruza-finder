@@ -40,12 +40,13 @@ export function formatDistance(m: number): string {
   return `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} km`;
 }
 
+/** A floor, not a route: the distance is a straight line, and streets are never shorter. */
 export function formatWalkTime(m: number): string {
   const minutes = Math.max(1, Math.round(m / 80)); // ~4.8 km/h walking
-  if (minutes < 60) return `~${minutes} min a pé`;
+  if (minutes < 60) return `a partir de ~${minutes}\u00a0min`;
   const h = Math.floor(minutes / 60);
   const rem = minutes % 60;
-  return `~${h}h${rem ? ` ${rem}min` : ""} a pé`;
+  return `a partir de ~${h}h${rem ? `\u00a0${rem}min` : ""}`;
 }
 
 export const TYPE_LABEL: Record<CrossingType, string> = {
