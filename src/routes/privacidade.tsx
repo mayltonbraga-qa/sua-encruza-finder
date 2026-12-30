@@ -45,7 +45,7 @@ function PrivacyPage() {
           <p>
             Com a sua permissão, usamos a posição do aparelho para centralizar o mapa e calcular distâncias. Nosso
             servidor recebe essa posição para fazer a busca, mas <strong>não a guarda</strong>. Guardamos apenas uma
-            área aproximada (arredondada em cerca de 275 m) com as encruzilhadas encontradas, por até 30 dias, sem
+            área aproximada (arredondada em cerca de 275 m) com as encruzilhadas encontradas, por até 90 dias, sem
             ligação com você, para acelerar buscas de outras pessoas na mesma região.
           </p>
           <p>

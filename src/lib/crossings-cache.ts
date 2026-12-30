@@ -22,7 +22,7 @@ const WIDE_STEPS = [1000, 2500, 5000] as const;
 export const STALE_AFTER_MS = 8000;
 
 const DAY = 24 * 60 * 60 * 1000;
-export const TTL_MS = 30 * DAY; // roads rarely change
+export const TTL_MS = 90 * DAY; // roads rarely change
 export const TTL_EMPTY_MS = 1 * DAY; // an empty answer may be a glitch: retry sooner
 
 type LatLng = { lat: number; lng: number };
