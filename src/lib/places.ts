@@ -13,6 +13,7 @@ export interface PowerPlace {
   kind: PlaceKind;
   name?: string;
   hours?: string; // opening_hours exactly as written in OSM
+  near?: string; // "4,5 km a oeste de Porto Belo": tells quarries without a name apart
   distanceMeters?: number;
 }
 
@@ -80,6 +81,18 @@ export function formatHours(raw: string | undefined): string | null {
   return parts.length > 0 && parts.every(Boolean) ? parts.join("; ") : null;
 }
 
+/** A straight line farther than this is no walk. */
+export const WALK_MAX_M = 3000;
+
+/**
+ * Google Maps directions. The walking mode is asked for only when the person is known to be close:
+ * `fromPerson` is the distance from their GPS position, missing when it is not known. Otherwise Google Maps chooses.
+ */
+export function directionsUrl(to: LatLng, fromPerson?: number): string {
+  const walk = fromPerson != null && fromPerson <= WALK_MAX_M ? "&travelmode=walking" : "";
+  return `https://www.google.com/maps/dir/?api=1&destination=${to.lat},${to.lng}${walk}`;
+}
+
 /** Showing a cemetery on the map is not a permission: this text says so before the route button. */
 export const CEMETERY_NOTICE = "O app só mostra onde o cemitério fica. Isso não quer dizer que oferendas sejam permitidas nele.";
 
@@ -111,6 +124,7 @@ export interface StoredPlace {
   kind: PlaceKind;
   name?: string;
   hours?: string;
+  near?: string;
   lines: LatLng[][];
 }
 

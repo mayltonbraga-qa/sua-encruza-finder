@@ -27,7 +27,7 @@ async def main():
             link = page.get_by_role('link', name='Abrir rota no Google Maps', exact=True)
             await expect(link).to_be_visible()
             target = await link.get_attribute('href')
-            assert target.startswith('https://www.google.com/maps/dir/?api=1&destination=') and target.endswith('&travelmode=walking')
+            assert target.startswith('https://www.google.com/maps/dir/?api=1&destination=') and 'travelmode' not in target
             assert await page.evaluate("window.recordedEvents.filter(e=>e.event==='project.crossing_route_opened').length") == 0
             for action in ['pointer', 'keyboard']:
                 async with page.expect_popup() as popup_info:

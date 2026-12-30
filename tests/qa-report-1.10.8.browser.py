@@ -302,4 +302,5 @@ async def main():
                 print('FAIL', repr(r)[:1500])
         raise SystemExit(any(isinstance(r, BaseException) for r in results))
 
-asyncio.run(main())
+if __name__ == '__main__':
+    asyncio.run(main())

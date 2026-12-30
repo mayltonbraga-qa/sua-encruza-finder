@@ -103,7 +103,7 @@ export function PlacesSection({ all, visible, kind, onKind, radius, onRadius, lo
               <PlaceBadge kind={p.kind} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{placeTitle(p)}</div>
-                {p.name && <div className="truncate text-xs text-muted-foreground">{PLACE_INFO[p.kind].label}</div>}
+                {(p.name || p.near) && <div className="truncate text-xs text-muted-foreground">{p.name ? PLACE_INFO[p.kind].label : p.near}</div>}
               </div>
               {p.distanceMeters != null && <div className="font-display text-sm text-gold">{formatDistance(p.distanceMeters)}</div>}
             </button>

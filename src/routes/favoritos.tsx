@@ -5,7 +5,7 @@ import { AppShell, ScreenHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { haversine, TYPE_SHORT } from "@/lib/crossings";
-import { isPlace, isPlaceKind, PLACE_INFO, type Spot } from "@/lib/places";
+import { directionsUrl, isPlace, isPlaceKind, PLACE_INFO, type Spot } from "@/lib/places";
 import { PlaceBadge } from "@/components/PlaceIcon";
 import { loadCenter } from "@/lib/last-center";
 import { getMapSession } from "@/lib/map-session";
@@ -158,7 +158,7 @@ function FavoritesPage() {
               const t = f.crossing_type as keyof typeof TYPE_SHORT;
               const kind = isPlaceKind(f.crossing_type) ? f.crossing_type : null;
               const typeLabel = kind ? PLACE_INFO[kind].label : TYPE_SHORT[t];
-              const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${f.latitude},${f.longitude}&travelmode=walking`;
+              const routeUrl = directionsUrl({ lat: f.latitude, lng: f.longitude });
               return (
                 <li key={f.id} className="rounded-xl border border-border bg-card p-3">
                   <button type="button" aria-label={`Ver detalhes de ${f.name ?? f.address ?? typeLabel}`} onClick={() => { setCrossing(favoritePlace(f) ?? favoriteCrossing(f)); setSelected(f); }} className="flex w-full items-start gap-3 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

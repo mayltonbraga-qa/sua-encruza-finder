@@ -1,5 +1,5 @@
 import type { Crossing, CrossingType } from "./crossings";
-import { isPlaceKind, type PowerPlace } from "./places";
+import { isPlaceKind, PLACE_INFO, type PowerPlace } from "./places";
 
 export interface SavedCrossing {
   osm_node_id: number | null;
@@ -11,12 +11,14 @@ export interface SavedCrossing {
 /** A saved power place, or null when the favorite is a crossing. */
 export function favoritePlace(favorite: SavedCrossing & { name: string | null }): PowerPlace | null {
   if (!isPlaceKind(favorite.crossing_type)) return null;
+  // A place without a name is saved under its kind ("Pedreira"): that is not a name.
+  const name = favorite.name === PLACE_INFO[favorite.crossing_type].label ? null : favorite.name;
   return {
     id: favorite.osm_node_id ?? 0,
     lat: favorite.latitude,
     lng: favorite.longitude,
     kind: favorite.crossing_type,
-    name: favorite.name ?? undefined,
+    name: name ?? undefined,
   };
 }
 

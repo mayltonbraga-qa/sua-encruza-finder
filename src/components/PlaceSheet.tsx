@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Button } from "@/components/ui/button";
 import { reverseGeocode } from "@/lib/geocode.functions";
 import { crossingTitle, formatDistance, formatWalkTime, TRAFFIC_LABEL, TYPE_LABEL, type Traffic } from "@/lib/crossings";
-import { ACCESS_NOTE, CEMETERY_NOTICE, cemeteryCare, isPlace, placeName, PLACE_INFO, placeTitle, QUARRY_NOTICE, QUARRY_UNKNOWN, type Spot } from "@/lib/places";
+import { ACCESS_NOTE, CEMETERY_NOTICE, cemeteryCare, directionsUrl, isPlace, placeName, PLACE_INFO, placeTitle, QUARRY_NOTICE, QUARRY_UNKNOWN, WALK_MAX_M, type Spot } from "@/lib/places";
 import { PlaceIcon, placeColor } from "@/components/PlaceIcon";
 import { supabase } from "@/integrations/supabase/client";
 import { RatingSection } from "@/components/RatingSection";
@@ -25,9 +25,6 @@ const TRAFFIC_CLASS: Record<Traffic, string> = {
   media: "text-warning-fg",
   alta: "text-danger-fg",
 };
-
-/** Farther than this nobody walks: Google Maps chooses how to go. */
-const WALK_MAX_M = 3000;
 
 interface Props {
   crossing: Spot | null;
@@ -104,7 +101,9 @@ export function PlaceSheet({ crossing, onClose, onFavoriteChange, onFavoriteRest
   const cemetery = place?.kind === "cemiterio";
   const quarry = place?.kind === "pedreira";
   const walkable = !place || crossing.distanceMeters == null || crossing.distanceMeters <= WALK_MAX_M;
-  const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${crossing.lat},${crossing.lng}${walkable ? "&travelmode=walking" : ""}`;
+  // The distance on screen starts at the searched place, unless the position came from the GPS.
+  const fromGps = getMapSession()?.center?.origin?.from === "gps";
+  const routeUrl = directionsUrl(crossing, fromGps ? crossing.distanceMeters : undefined);
 
   /** Signing in leaves this screen: remember the crossing, so it opens again afterwards. */
   function goToLogin() {

@@ -3,7 +3,8 @@
 Uso: pip install pyarrow shapely && python3 scripts/build-places.py [versao]
 Sem versão, usa a mais nova. Leva cerca de 2 minutos. Rode de novo de tempos em tempos para atualizar os lugares.
 
-Cada arquivo cobre um quadrado de TILE graus: {"v": versao, "p": [[id, tipo, nome|0, horario|0, linhas], ...]}.
+Cada arquivo cobre um quadrado de TILE graus: {"v": versao, "p": [[id, tipo, nome|0, horario|0, linhas, referencia?], ...]}.
+A referência ("4,5 km a oeste de Porto Belo") só existe nas pedreiras sem nome, para diferenciar umas das outras na lista.
 Uma linha é [x, y, dx, dy, dx, dy...] em 1/SCALE de grau, a partir do canto sudoeste do quadrado; um ponto é [x, y].
 O formato é lido por src/lib/place-tiles.ts, e os tipos seguem a ordem de PLACE_KINDS em src/lib/places.ts.
 """
@@ -38,7 +39,8 @@ NOT_A_LAKE = {"river", "canal", "stream", "stream_pool", "reservoir", "basin", "
 WRONG_NAME = {
     "praia": r"^(parquinho|quadra|campo|rua|areia|volei|cachoeira|vegetacao)\b|^[a-z]\d+$|playgroun|piscina|condominio|residencial|parque aquatico|descanso",
     "mina": r"^(chafariz|praca|monumento)\b",
-    "pedreira": r"\bmina\b|minera|garimpo|britador|britagem",  # working plants and other ores
+    "pedreira": r"\bmina\b|minera|garimpo|britador|britagem|"  # working plants and other ores
+                r"\b(cdr|ctr|cgr|aterros?|lixao|lixoes|residuos?)\b",  # landfills: some are drawn as "quarry"
     "cemiterio": r"^(jardim|quadra|setor|bloco|ala|lote|ps) ?\d+$|mortuari|velorio|\bfeira\b",
     "mata": r"^(plantio|plantac|laranja|(re)?florestamento|canteiro|jardim|jardins|praca|terreno|companhia|quartel|centro de instru|lab_|uc-|fazenda|sitio|"
             r"chacara|sistema|mato$|matos$)|eucal|pinus|silvicultur|manejada|agroflorest|area verde|condominio|residencia|campus|universidade|clube|servidao",
@@ -95,6 +97,8 @@ def kind_by_tags(t, name):
         return None if t.get("cemetery") == "pet" or re.search(r"\b(animal|animais|pet|pets)\b", name, re.I) else "cemiterio"
     if t.get("wetland") == "mangrove":
         return "mangue"
+    if t.get("landuse") == "landfill" or t.get("amenity", "").startswith("waste_") or "landfill:waste" in t:
+        return None
     if t.get("landuse") == "quarry" or (t.get("natural") in ("cliff", "bare_rock") and "pedreira" in plain(name)):
         said = plain(" ".join(t.get(k, "") for k in ("note", "ref", "description", "operator")))
         other = t.get("natural") in ("sand", "water") or "man_made" in t or re.search(NOT_STONE, said)
@@ -117,6 +121,35 @@ def kind_by_tags(t, name):
 def place_id(record):
     m = re.match(r"([nwr])(\d+)", record)
     return int(m[2]) + {"n": 0, "w": 10**14, "r": 2 * 10**14}[m[1]]
+
+
+DIRECTIONS = ["ao norte", "a nordeste", "a leste", "a sudeste", "ao sul", "a sudoeste", "a oeste", "a noroeste"]
+VAGUE_PLACE = r"^(centro|setor|zona|quadra|area|gleba|distrito industrial|condominio|residencial|loteamento|ocupacao|conjunto|cohab|bnh)\b|\d"
+
+
+class Towns:
+    """Cities, villages and districts, to say where a place without a name is."""
+
+    def __init__(self, rows):
+        found = [(shapely.from_wkb(r["geometry"]), ((r["names"] or {}).get("primary") or "").strip()) for r in rows]
+        # Names all in capitals are a bulk import of tiny settlements that nobody would recognise.
+        found = [(p, name) for p, name in found if name and not name.isupper() and not re.search(VAGUE_PLACE, plain(name))]
+        self.names = [name for _, name in found]
+        self.points = [p for p, _ in found]
+        self.tree = shapely.STRtree(self.points)
+
+    def near(self, g):
+        """"4,5 km a oeste de Porto Belo", from the nearest one; 0 when there is none around."""
+        x, y = (g.bounds[0] + g.bounds[2]) / 2, (g.bounds[1] + g.bounds[3]) / 2
+        shrink = math.cos(math.radians(y))
+        best = min(((math.hypot((x - self.points[i].x) * shrink, y - self.points[i].y) * 111.2, i)
+                    for i in self.tree.query(shapely.box(x - 0.3, y - 0.3, x + 0.3, y + 0.3))), default=None)
+        if not best:
+            return 0
+        km, i = best
+        angle = math.degrees(math.atan2((x - self.points[i].x) * shrink, y - self.points[i].y))
+        far = f"{max(100, round(km * 10) * 100)} m" if km < 0.95 else f"{km:.1f} km".replace(".0 ", " ").replace(".", ",")
+        return f"{far} {DIRECTIONS[round(angle / 45) % 8]} de {self.names[i]}"
 
 
 def gold_country(g):
@@ -163,9 +196,12 @@ def main():
         ("theme=base/type=land", box & (field("subtype") == "wetland"), cols),
         ("theme=base/type=land", box & named & cls.isin(["beach", "wood", "forest"]), cols),
         ("theme=divisions/type=division_area", (field("country") == "BR") & (field("subtype") == "country"), ["geometry"]),
+        ("theme=divisions/type=division", (field("country") == "BR") & (cls.isin(["city", "town", "village"]) | field("subtype").isin(["neighborhood", "macrohood"])),
+         ["names", "geometry"]),
     ]
     with futures.ThreadPoolExecutor(3) as pool:
-        *groups, country = pool.map(lambda j: table(release, *j), jobs)
+        *groups, country, towns = pool.map(lambda j: table(release, *j), jobs)
+    towns = Towns(towns)
     brazil = shapely.union_all([shapely.from_wkb(r["geometry"]).simplify(0.01) for r in country]).buffer(BORDER)
     shapely.prepare(brazil)
 
@@ -193,6 +229,7 @@ def main():
             g = g.representative_point()
         else:
             g = shapely.simplify(outline(g), SIMPLIFY)
+        near = towns.near(g) if kind == "pedreira" and not name else 0
         x1, y1, x2, y2 = g.bounds
         hours = (tags.get("opening_hours") or "").strip()[:120]
         for i in range(math.floor(x1 / TILE), math.floor(x2 / TILE) + 1):
@@ -209,7 +246,7 @@ def main():
                     old[0] = min(old[0], pid)
                     old[4] += lines
                 else:
-                    tiles[(i, j)][key] = [pid, KINDS.index(kind), name or 0, hours or 0, lines]
+                    tiles[(i, j)][key] = [pid, KINDS.index(kind), name or 0, hours or 0, lines, *([near] if near else [])]
 
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
