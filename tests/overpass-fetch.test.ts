@@ -1,4 +1,4 @@
-import { ENDPOINT_TIMEOUT_MS, describeXmlError, fetchCrossings } from "../src/lib/overpass.ts";
+import { describeXmlError, fetchCrossings, SEARCH_LIMIT_MS } from "../src/lib/overpass.ts";
 
 let fails = 0;
 const check = (name: string, got: unknown, want: unknown) => {
@@ -84,10 +84,18 @@ const res = (status: number, body?: unknown) =>
       [true, false]);
     check("error reason stays short enough for the toast", msg.length < 450, true);
   }
-  // 8) client timeout must stay above the query's own [timeout:25]: a slow but
-  // working mirror (maps.mail.ru answered in 21 s on 2026-12-17) must not be
-  // killed by the client first
-  check("endpoint timeout is 30 s, above the 25 s query timeout", ENDPOINT_TIMEOUT_MS, 30000);
+  // 8) both servers hang: the search gives up on time, so the app can still try again
+  {
+    globalThis.fetch = ((_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(new DOMException("Cancelled", "AbortError")), { once: true });
+    })) as typeof fetch;
+    const t = Date.now();
+    let msg = "";
+    try { await fetchCrossings(O, 500); } catch (e) { msg = (e as Error).message; }
+    const took = Date.now() - t;
+    check("two silent servers end within the limit", [took >= SEARCH_LIMIT_MS - 50, took < SEARCH_LIMIT_MS + 500, msg.split("tempo esgotado").length - 1], [true, true, 2]);
+    check("two tries fit in the 13 s the person waits", SEARCH_LIMIT_MS * 2 + 500 < 13000, true);
+  }
   check("describeXmlError keeps the <remark> error", describeXmlError('<osm><remark> runtime error: Query timed out in "query" at line 3 after 26 seconds. </remark></osm>').includes("runtime error: Query timed out"), true);
   // A hanging mirror must not prevent a healthy backup from answering.
   {

@@ -11,11 +11,11 @@ const ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
 ];
-const ENDPOINT_TIMEOUT_MS = 30000;
-// Exported so tests can guard it: the query itself allows [timeout:25], and a
-// slow-but-working mirror (maps.mail.ru answered a trivial query in 21 s on
-// 2026-12-17) must not be killed by the client first. Keep this above 25 s.
-export { ENDPOINT_TIMEOUT_MS };
+/**
+ * Limit for the whole query, counted from its start and shared by both servers. The app tries twice
+ * and answers the person within 13 s, so each try has to fit in half of that.
+ */
+export const SEARCH_LIMIT_MS = 6000;
 
 // --- Traffic estimate ("pouca movimentação") -------------------------------
 // OpenStreetMap has no traffic counts, so we estimate from the road types.
@@ -130,7 +130,7 @@ export function buildQuery(center: LatLng, radiusMeters: number): string {
   // Only streets cars/people actually use: no motorways or slip roads (_link),
   // no driveways / parking aisles / private roads. `out geom` returns the
   // coordinates inline, so there is no second pass for nodes.
-  return `[out:json][timeout:25];
+  return `[out:json][timeout:${SEARCH_LIMIT_MS / 1000}];
 way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track)$"]
   ["area"!="yes"]
   ["access"!~"^(private|customers)$"]
@@ -243,9 +243,10 @@ export async function fetchCrossings(
   // Query a bit wider than we report, so busy roads just outside the area are still seen.
   const query = buildQuery(center, radiusMeters + BUSY_BUFFER_M);
 
-  // Hedge slow mirrors instead of waiting up to 30 seconds on each in sequence.
+  // Hedge slow mirrors instead of waiting for each in sequence.
   // A quick first answer avoids the other requests; the winner cancels the rest.
   const winner = new AbortController();
+  const startedAt = Date.now();
   const errors: string[] = [];
   const headers: Record<string, string> = {
     "Content-Type": "application/x-www-form-urlencoded",
@@ -269,7 +270,7 @@ export async function fetchCrossings(
           ctrl.signal.addEventListener("abort", stop, { once: true });
         });
       }
-      timer = setTimeout(() => ctrl.abort(), ENDPOINT_TIMEOUT_MS);
+      timer = setTimeout(() => ctrl.abort(), SEARCH_LIMIT_MS - (Date.now() - startedAt));
       const res = await fetch(url, {
         method: "POST", headers,
         body: "data=" + encodeURIComponent(query), signal: ctrl.signal,
