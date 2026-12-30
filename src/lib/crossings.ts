@@ -35,9 +35,10 @@ export function haversine(a: { lat: number; lng: number }, b: { lat: number; lng
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+/** Every distance on screen: "708 m", "1 km", "1,13 km", "11,6 km" (decimal comma, no trailing zeros). */
 export function formatDistance(m: number): string {
-  if (m < 1000) return `${Math.round(m)} m`;
-  return `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} km`;
+  if (Math.round(m) < 1000) return `${Math.round(m)} m`;
+  return `${(m / 1000).toLocaleString("pt-BR", { maximumFractionDigits: m < 10000 ? 2 : 1 })} km`;
 }
 
 /** A floor, not a route: the distance is a straight line, and streets are never shorter. */
@@ -99,14 +100,8 @@ export function crossingTitle(c: Pick<Crossing, "streets" | "nearStreet" | "road
   return `${names[0]} × ${names[1]} +${names.length - 2}`;
 }
 
-/** "500 m", "1 km", "2,5 km" (Brazilian decimal comma, no trailing zeros). */
-export function formatRadius(radiusMeters: number): string {
-  if (radiusMeters < 1000) return `${Math.round(radiusMeters)} m`;
-  return `${String(Math.round(radiusMeters / 100) / 10).replace(".", ",")} km`;
-}
-
 /** Feedback after a search: "12 encruzilhadas encontradas em até 1 km". */
 export function formatFound(count: number, radiusMeters: number): string {
   const noun = count === 1 ? "encruzilhada encontrada" : "encruzilhadas encontradas";
-  return `${count} ${noun} em até ${formatRadius(radiusMeters)}`;
+  return `${count} ${noun} em até ${formatDistance(radiusMeters)}`;
 }

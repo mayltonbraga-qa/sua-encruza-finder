@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PlaceBadge, PlaceIcon, placeColor } from "@/components/PlaceIcon";
-import { formatDistance, formatRadius } from "@/lib/crossings";
+import { formatDistance } from "@/lib/crossings";
 import { countKinds, PLACE_INFO, PLACE_KINDS, PLACE_RADII, placeTitle, type PlaceKind, type PowerPlace } from "@/lib/places";
 
 interface Props {
@@ -62,7 +62,7 @@ export function PlacesSection({ all, visible, kind, onKind, radius, onRadius, lo
             key={r} type="button" variant="outline" size="sm" aria-pressed={radius === r} onClick={() => onRadius(r)}
             className={`rounded-full px-3 text-xs ${radius === r ? "border-primary font-semibold" : "border-border text-muted-foreground"}`}
           >
-            {formatRadius(r)}
+            {formatDistance(r)}
           </Button>
         ))}
       </div>
@@ -84,7 +84,7 @@ export function PlacesSection({ all, visible, kind, onKind, radius, onRadius, lo
       {visible.length === 0 && !loading && !problem && (
         <div className="py-8 text-center text-sm text-muted-foreground">
           <p>
-            {kind ? PLACE_INFO[kind].none : "Nenhum lugar registrado"} em até {formatRadius(radius)}.{" "}
+            {kind ? PLACE_INFO[kind].none : "Nenhum lugar registrado"} em até {formatDistance(radius)}.{" "}
             {radius < PLACE_RADII[PLACE_RADII.length - 1] ? "Aumente a distância para procurar mais longe." : "O mapa ainda não tem todos os lugares e cobre só o Brasil."}
           </p>
           {all.length > 0 && (

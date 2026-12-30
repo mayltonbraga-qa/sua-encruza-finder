@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { formatWalkTime, haversine } from "../src/lib/crossings.ts";
+import { formatDistance, formatWalkTime, haversine } from "../src/lib/crossings.ts";
 import { favoriteCrossing, favoritePlace } from "../src/lib/favorite-crossing.ts";
 import { PLACE_ICONS, pinUrl } from "../src/lib/place-icons.ts";
 import {
@@ -75,6 +75,7 @@ check("pins are valid image addresses", PLACE_KINDS.every((k) => decodeURICompon
 }
 
 // --- files
+check("distances in pt-BR", [0, 708, 999.4, 999.7, 1000, 1130, 2500, 9999, 11600, 20000].map(formatDistance), ["0 m", "708 m", "999 m", "1 km", "1 km", "1,13 km", "2,5 km", "10 km", "11,6 km", "20 km"]);
 check("walking time is a floor, since the distance is a straight line", [708, 5200, 4800].map(formatWalkTime), ["a partir de ~9\u00a0min", "a partir de ~1h\u00a05min", "a partir de ~1h"]);
 check("files needed: one inside a square, four near a corner", [tilesFor({ lat: -22.5, lng: -43.5 }, 5000), tilesFor({ lat: -22.99, lng: -43.99 }, 5000).sort()],
   [["-44_-23"], ["-44_-23", "-44_-24", "-45_-23", "-45_-24"]]);

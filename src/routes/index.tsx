@@ -22,7 +22,7 @@ import { fetchCrossingsLocal, peekCrossingsLocal, saveCrossingsLocal } from "@/l
 import { FINAL_LIMIT, within } from "@/lib/crossings-cache";
 import { alreadyShown, getMapSession, loadView, narrowShown, samePlace, sameResults, saveView, setMapSession, type MapMode, type ShownResults } from "@/lib/map-session";
 import { clearLoginReturn, peekLoginReturn, tabStorage, type LoginReturn } from "@/lib/login-return";
-import { formatDistance, formatFound, formatRadius, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
+import { formatDistance, formatFound, TYPE_SHORT, type Crossing, type CrossingType, crossingTitle } from "@/lib/crossings";
 import { geocode, reverseGeocode } from "@/lib/geocode.functions";
 import type { parseSearchCity } from "@/lib/geocode-utils";
 import { matchQuickCity, type QuickCity } from "@/lib/quick-cities";
@@ -398,7 +398,7 @@ function HomePage() {
         // The selector must say what is really on screen; "Tentar novamente" asks for the failed one.
         failedRadius.current = wanted;
         setRadius(kept.radius);
-        setSearchProblem(`Não foi possível buscar em até ${formatRadius(wanted)} agora. Mantivemos os resultados de ${formatRadius(kept.radius)}.`);
+        setSearchProblem(`Não foi possível buscar em até ${formatDistance(wanted)} agora. Mantivemos os resultados de ${formatDistance(kept.radius)}.`);
       }
       // A slow server may still answer: use it if nothing better is on screen.
       answer.then((late) => {
