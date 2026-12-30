@@ -1,12 +1,12 @@
 # Histórico de versões — Sua Encruza
 
-**Versão atual: v1.11.6** (2026-12-30). Versão em produção.
+**Versão atual: v1.11.7** (2026-12-30). Versão em produção.
 
 Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova funcionalidade ou rodada de correções) ou o último (correção pontual).
 
-## Totais desde o começo (v0.1.0 → v1.11.6)
+## Totais desde o começo (v0.1.0 → v1.11.7)
 
-- **125 alterações**: 71 defeitos corrigidos, 20 funcionalidades novas, 34 melhorias.
+- **128 alterações**: 73 defeitos corrigidos, 20 funcionalidades novas, 35 melhorias.
 - 7 pendências conhecidas (abaixo).
 
 | Versão | Data | Defeitos | Novos | Melhorias | Total |
@@ -39,7 +39,14 @@ Esquema: MAIOR.MENOR.CORREÇÃO. A cada entrega sobe o número do meio (nova fun
 | 1.11.4 | 2026-12-29 | 6 | 0 | 1 | 7 |
 | 1.11.5 | 2026-12-29 | 2 | 0 | 0 | 2 |
 | 1.11.6 | 2026-12-30 | 3 | 0 | 1 | 4 |
+| 1.11.7 | 2026-12-30 | 2 | 0 | 1 | 3 |
 | **Total** | | **68** | **20** | **33** | **121** |
+
+## v1.11.7 — 2026-12-30 — Busca de encruzilhadas
+
+- [Defeito] Uma falha passageira dos servidores de mapa já mostrava "A busca está temporariamente indisponível"; agora cada tentativa termina em 6 s e o app tenta de novo uma vez, sozinho
+- [Defeito] Quando o nosso servidor falhava, o navegador consultava serviços externos direto e entregava o IP da pessoa; agora a consulta é só pelo servidor, sem o maps.mail.ru, e /privacidade cita os dois serviços usados
+- [Melhoria] As regiões já buscadas ficam guardadas por 90 dias em vez de 30
 
 ## v1.11.6 — 2026-12-30 — Filtro, distâncias e nomes
 

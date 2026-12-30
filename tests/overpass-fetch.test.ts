@@ -1,4 +1,4 @@
-import { ENDPOINT_TIMEOUT_MS, describeXmlError, fetchCrossings } from "../src/lib/overpass.ts";
+import { describeXmlError, fetchCrossings, SEARCH_LIMIT_MS } from "../src/lib/overpass.ts";
 
 let fails = 0;
 const check = (name: string, got: unknown, want: unknown) => {
@@ -36,15 +36,15 @@ const res = (status: number, body?: unknown) =>
     let msg = "";
     try { await fetchCrossings(O, 500); } catch (e) { msg = (e as Error).message; }
     check("error lists every endpoint and reason",
-      [msg.includes("overpass-api.de: HTTP 429"), msg.includes("overpass.private.coffee: HTTP 406"), msg.includes("maps.mail.ru: HTTP 429")],
-      [true, true, true]);
+      [msg.includes("overpass-api.de: HTTP 429"), msg.includes("overpass.private.coffee: HTTP 406")],
+      [true, true]);
   }
   // 3) partial answer (200 + runtime remark) is treated as a failure, not as "no crossings"
   {
     let n = 0;
-    globalThis.fetch = (async () => (++n < 3 ? res(200, { elements: [], remark: "runtime error: Query timed out" }) : res(200, good))) as typeof fetch;
+    globalThis.fetch = (async () => (++n < 2 ? res(200, { elements: [], remark: "runtime error: Query timed out" }) : res(200, good))) as typeof fetch;
     const r = await fetchCrossings(O, 500);
-    check("incomplete answers are skipped", [n, r.length], [3, 1]);
+    check("incomplete answers are skipped", [n, r.length], [2, 1]);
   }
   // 4) network exception
   {
@@ -65,12 +65,12 @@ const res = (status: number, body?: unknown) =>
     try { await fetchCrossings(O, 500); } catch (e) { msg = (e as Error).message; }
     check("XML error is explained, not a JSON parse error", [msg.includes("runtime error: Query timed out"), msg.includes("Unexpected token")], [true, false]);
   }
-  // 6) the three endpoints are distinct services
+  // 6) the two endpoints are distinct services
   {
     const urls: string[] = [];
     globalThis.fetch = (async (u: string) => { urls.push(u); return res(500); }) as typeof fetch;
     try { await fetchCrossings(O, 500); } catch {}
-    check("3 distinct hosts, no kumi duplicate", [new Set(urls.map((u) => new URL(u).hostname)).size, urls.some((u) => u.includes("kumi"))], [3, false]);
+    check("only the two hosts named in /privacidade", [...new Set(urls.map((u) => new URL(u).hostname))], ["overpass-api.de", "overpass.private.coffee"]);
   }
   // 7) the real private.coffee error page (2026-12-17: broken database, no <remark>):
   // the cause must be shown, not the OSM license text that used to fill the toast
@@ -84,10 +84,18 @@ const res = (status: number, body?: unknown) =>
       [true, false]);
     check("error reason stays short enough for the toast", msg.length < 450, true);
   }
-  // 8) client timeout must stay above the query's own [timeout:25]: a slow but
-  // working mirror (maps.mail.ru answered in 21 s on 2026-12-17) must not be
-  // killed by the client first
-  check("endpoint timeout is 30 s, above the 25 s query timeout", ENDPOINT_TIMEOUT_MS, 30000);
+  // 8) both servers hang: the search gives up on time, so the app can still try again
+  {
+    globalThis.fetch = ((_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(new DOMException("Cancelled", "AbortError")), { once: true });
+    })) as typeof fetch;
+    const t = Date.now();
+    let msg = "";
+    try { await fetchCrossings(O, 500); } catch (e) { msg = (e as Error).message; }
+    const took = Date.now() - t;
+    check("two silent servers end within the limit", [took >= SEARCH_LIMIT_MS - 50, took < SEARCH_LIMIT_MS + 500, msg.split("tempo esgotado").length - 1], [true, true, 2]);
+    check("two tries fit in the 13 s the person waits", SEARCH_LIMIT_MS * 2 + 500 < 13000, true);
+  }
   check("describeXmlError keeps the <remark> error", describeXmlError('<osm><remark> runtime error: Query timed out in "query" at line 3 after 26 seconds. </remark></osm>').includes("runtime error: Query timed out"), true);
   // A hanging mirror must not prevent a healthy backup from answering.
   {

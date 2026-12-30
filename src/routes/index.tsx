@@ -18,7 +18,7 @@ import { SHARE_IMAGE } from "@/lib/site";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findCrossings } from "@/lib/crossings.functions";
-import { fetchCrossingsLocal, peekCrossingsLocal, saveCrossingsLocal } from "@/lib/crossings-local-cache";
+import { peekCrossingsLocal, saveCrossingsLocal } from "@/lib/crossings-local-cache";
 import { FINAL_LIMIT, within } from "@/lib/crossings-cache";
 import { alreadyShown, getMapSession, loadView, narrowShown, samePlace, sameResults, saveView, setMapSession, type MapMode, type ShownResults } from "@/lib/map-session";
 import { clearLoginReturn, peekLoginReturn, tabStorage, type LoginReturn } from "@/lib/login-return";
@@ -78,6 +78,8 @@ export const Route = createFileRoute("/")({
 const DEFAULT_RADIUS = 1000;
 /** The person gets an answer (results, saved results or an error) within this time. */
 const ANSWER_LIMIT_MS = 13000;
+/** Pause before the one automatic new try. */
+const RETRY_DELAY_MS = 500;
 const SAVED_DATA = "Mostrando dados salvos desta região. Não foi possível atualizá-los agora.";
 const NO_CROSSINGS: Crossing[] = [];
 const NO_PLACES: PowerPlace[] = [];
@@ -327,24 +329,24 @@ function HomePage() {
       setSelected(null);
     }
 
-    // 1) our server (cached, keeps the user's IP away from Overpass)
-    // 2) fallback: ask Overpass directly from the device (works even if the server is blocked)
+    // Only our server asks Overpass: it has the shared cache and keeps the person's IP away from it.
+    const ask = () => find({ data: { lat: point.lat, lng: point.lng, radius: wanted } }).catch(
+      (e: unknown) => ({ ok: false as const, reason: e instanceof Error ? e.message : "servidor indisponível" }),
+    );
     const answer = (async () => {
-      const r = await find({ data: { lat: point.lat, lng: point.lng, radius: wanted } }).catch(
-        (e: unknown) => ({ ok: false as const, reason: e instanceof Error ? e.message : "servidor indisponível" }),
-      );
+      let r = await ask();
+      if (!r.ok && isLatest()) {
+        // The public servers often refuse one request and accept the next one.
+        console.warn("[crossings] nova tentativa:", r.reason);
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+        if (isLatest()) r = await ask();
+      }
       if (r.ok) {
         // Kept on the device too, so the same search opens at once next time.
         if (r.crossings.length > 0 && r.source !== "stale-cache") void saveCrossingsLocal(point, wanted, r.crossings);
         return { crossings: r.crossings, stale: r.source === "stale-cache" };
       }
-      console.warn("[crossings] servidor falhou, consultando direto:", r.reason);
-      try {
-        const direct = await fetchCrossingsLocal(point, wanted, window.localStorage);
-        return { crossings: direct.crossings, stale: direct.source === "stale-cache" };
-      } catch (e2) {
-        throw new Error(`Servidor: ${r.reason} || Direto: ${e2 instanceof Error ? e2.message : "falhou"}`);
-      }
+      throw new Error(r.reason);
     })();
 
     const apply = (data: Crossing[], stale: boolean) => {

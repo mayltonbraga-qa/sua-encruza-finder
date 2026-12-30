@@ -1,5 +1,4 @@
-import { cacheKey, getCrossingsCached, peekCrossings, snapCenter, type CacheStore } from "./crossings-cache";
-import { fetchCrossings } from "./overpass";
+import { cacheKey, peekCrossings, snapCenter, type CacheStore } from "./crossings-cache";
 import type { Crossing } from "./crossings";
 
 // Browser-side copy of the server cache: when Overpass is down, areas the
@@ -62,26 +61,6 @@ export function createLocalCrossingStore(
       }
     },
   };
-}
-
-/**
- * Direct Overpass search with a local fallback to the last-known crossings.
- * `source` tells the caller whether the answer is fresh ("overpass"), a fresh
- * local copy ("cache"), or an expired local copy served because Overpass is
- * down ("stale-cache") — the UI should say so in the last case.
- */
-export async function fetchCrossingsLocal(
-  center: { lat: number; lng: number },
-  radius: number,
-  storage: KeyValueStore,
-  fetcher: (center: { lat: number; lng: number }, radius: number, limit: number) => Promise<Crossing[]> = fetchCrossings,
-  now: () => number = Date.now,
-): Promise<{ crossings: Crossing[]; source: "cache" | "overpass" | "stale-cache" }> {
-  return getCrossingsCached(
-    { store: createLocalCrossingStore(storage, now), fetcher, now },
-    center,
-    radius,
-  );
 }
 
 // The two helpers below run on every search: a blocked storage must read as "nothing saved".

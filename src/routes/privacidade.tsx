@@ -45,7 +45,7 @@ function PrivacyPage() {
           <p>
             Com a sua permissão, usamos a posição do aparelho para centralizar o mapa e calcular distâncias. Nosso
             servidor recebe essa posição para fazer a busca, mas <strong>não a guarda</strong>. Guardamos apenas uma
-            área aproximada (arredondada em cerca de 275 m) com as encruzilhadas encontradas, por até 30 dias, sem
+            área aproximada (arredondada em cerca de 275 m) com as encruzilhadas encontradas, por até 90 dias, sem
             ligação com você, para acelerar buscas de outras pessoas na mesma região.
           </p>
           <p>
@@ -75,9 +75,9 @@ function PrivacyPage() {
               Google pelo nosso servidor para encontrar o local.
             </li>
             <li>
-              <strong>OpenStreetMap (Overpass):</strong> fonte dos dados de ruas. Normalmente a consulta é feita
-              pelo nosso servidor, sem o seu IP. Se o servidor estiver indisponível, o app consulta direto do seu
-              aparelho e o serviço passa a receber o seu IP.
+              <strong>OpenStreetMap (Overpass):</strong> fonte dos dados de ruas. A consulta é feita só pelo nosso
+              servidor a dois serviços públicos, overpass-api.de (FOSSGIS) e overpass.private.coffee (Private.coffee).
+              Eles recebem a área aproximada da busca e o raio, sem o seu IP e sem ligação com você.
             </li>
             <li>
               <strong>Supabase e hospedagem:</strong> guardam a conta e os dados acima e podem manter registros
