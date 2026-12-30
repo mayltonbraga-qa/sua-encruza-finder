@@ -27,6 +27,8 @@ async def main():
     else:
      value={'lat':-22.47 if state.get('moved') else -22.37,'lng':-46.95,'formatted':'Outro lugar','municipality':{'city':'Mogi Guaçu','state':'SP','country':'BR'}}
     await route.fulfill(status=200,content_type='application/json',body=json.dumps({'result':value,'context':{}}))
+   # No copy of the region here: the answers come from the simulated server.
+   await context.route('**/crossings/*.json', lambda r: r.abort())
    await context.route('**/_serverFn/**',rpc)
    async def direct(r): state['direct']+=1;await r.fulfill(status=503,body='unavailable')
    await context.route('**/api/interpreter',direct)

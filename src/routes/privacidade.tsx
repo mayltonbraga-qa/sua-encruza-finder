@@ -75,9 +75,9 @@ function PrivacyPage() {
               Google pelo nosso servidor para encontrar o local.
             </li>
             <li>
-              <strong>OpenStreetMap (Overpass):</strong> fonte dos dados de ruas. A consulta é feita só pelo nosso
-              servidor a dois serviços públicos, overpass-api.de (FOSSGIS) e overpass.private.coffee (Private.coffee).
-              Eles recebem a área aproximada da busca e o raio, sem o seu IP e sem ligação com você.
+              <strong>OpenStreetMap (Overpass):</strong> fonte dos dados de ruas nas regiões que ainda não têm cópia no
+              próprio app. A consulta é feita só pelo nosso servidor a dois serviços públicos, overpass-api.de (FOSSGIS)
+              e overpass.private.coffee (Private.coffee). Eles recebem a área aproximada da busca e o raio, sem o seu IP e sem ligação com você.
             </li>
             <li>
               <strong>Supabase e hospedagem:</strong> guardam a conta e os dados acima e podem manter registros
@@ -87,6 +87,10 @@ function PrivacyPage() {
           <p>
             Os pontos de força vêm de uma cópia do OpenStreetMap guardada no próprio app: essa busca não envia sua posição
             exata, só pede o arquivo da região (cerca de 110 km de lado).
+          </p>
+          <p>
+            As encruzilhadas das regiões com mais ruas também vêm de uma cópia do OpenStreetMap guardada no próprio app,
+            em arquivos de cerca de 11 km de lado. Nas outras regiões, a busca passa pelo nosso servidor, como descrito acima.
           </p>
           <p>Não vendemos seus dados nem usamos publicidade.</p>
         </Section>
